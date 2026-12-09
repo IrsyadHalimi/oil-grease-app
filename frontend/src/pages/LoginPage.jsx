@@ -3,22 +3,23 @@ import { Lock, Mail } from 'lucide-react';
 import { Button, Heading, Icon, Surface, Text, TextInput } from '../components/atoms';
 import { BrandLogo, FormField } from '../components/molecules';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 
 export function LoginPage() {
   const { login } = useAuth();
+  const toast = useToast();
   const [email, setEmail] = useState('operator.lube@mining.co.id');
   const [password, setPassword] = useState('password123');
-  const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError('');
     setSubmitting(true);
     try {
-      await login(email.trim(), password);
+      const me = await login(email.trim(), password);
+      toast.success(`Welcome back, ${me.full_name}.`);
     } catch (err) {
-      setError(err.message || 'Sign in failed');
+      toast.error(err.message || 'Sign in failed. Please check your credentials.');
     } finally {
       setSubmitting(false);
     }
@@ -27,7 +28,6 @@ export function LoginPage() {
   const quickFill = (targetEmail) => {
     setEmail(targetEmail);
     setPassword('password123');
-    setError('');
   };
 
   return (
@@ -69,12 +69,6 @@ export function LoginPage() {
               required
             />
           </FormField>
-
-          {error && (
-            <div className="bg-danger-soft text-danger px-3.5 py-2.5 text-[12px] font-bold">
-              {error}
-            </div>
-          )}
 
           <Button type="submit" variant="primary" fullWidth disabled={submitting} className="mt-2">
             {submitting ? 'Signing in...' : 'Sign In'}

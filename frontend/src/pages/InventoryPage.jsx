@@ -27,6 +27,7 @@ import {
 import { FormField, Pagination, SearchInput, SearchableSelect } from '../components/molecules';
 import { DataTable } from '../components/organisms';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { useDebounce } from '../hooks/useDebounce';
 import { usePaginatedQuery } from '../hooks/usePaginatedQuery';
 import { usePersistedState } from '../hooks/usePersistedState';
@@ -43,6 +44,7 @@ import {
 
 export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubTab = '' }) {
   const { hasPermission } = useAuth();
+  const toast = useToast();
   const canAdjust = hasPermission('inventory:adjust');
   const canRelocate = hasPermission('flowmeter:relocate');
 
@@ -51,7 +53,6 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
   const [filterStorage, setFilterStorage] = useState('');
   const [lowOnly, setLowOnly] = useState(false);
   const [filterMvType, setFilterMvType] = useState('');
-  const [notice, setNotice] = useState('');
   const debouncedSearch = useDebounce(search, 300);
 
   useEffect(() => {
@@ -83,7 +84,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
         setProducts(pr.items || []);
         setAllFlowmeters(fm.items || []);
       })
-      .catch(() => {});
+      .catch((err) => toast.error(err.message || 'Failed to load inventory reference data.'));
   };
 
   useEffect(() => {
@@ -157,12 +158,14 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     actual_quantity: '0',
     notes: '',
   });
-  const [adjError, setAdjError] = useState('');
   const [adjBusy, setAdjBusy] = useState(false);
 
   const handleAdjustSubmit = async (e) => {
     e.preventDefault();
-    setAdjError('');
+    if (!adjForm.storage_id || !adjForm.product_id) {
+      toast.warning('Please select both a Storage and a Product first.');
+      return;
+    }
     setAdjBusy(true);
     try {
       await apiRequest('/inventory/adjust', {
@@ -178,10 +181,10 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
       });
       setShowAdjust(false);
       setAdjForm((p) => ({ ...p, adjustment_time: nowTimeISO(), notes: '' }));
-      setNotice('Stock count adjustment saved successfully.');
+      toast.success('Stock count adjustment saved successfully.');
       stocksQ.refetch();
     } catch (err) {
-      setAdjError(err.message);
+      toast.error(err.message || 'Failed to save stock adjustment.');
     } finally {
       setAdjBusy(false);
     }
@@ -195,7 +198,6 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     calibration_time: nowTimeISO(),
     notes: '',
   });
-  const [calError, setCalError] = useState('');
   const [calBusy, setCalBusy] = useState(false);
 
   const openCalibrate = (fm) => {
@@ -208,13 +210,11 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
       calibration_time: nowTimeISO(),
       notes: 'Routine meter calibration / reset',
     });
-    setCalError('');
   };
 
   const handleCalibrateSubmit = async (e) => {
     e.preventDefault();
     if (!calTarget) return;
-    setCalError('');
     setCalBusy(true);
     try {
       await apiRequest(`/masters/flowmeters/${calTarget.id}/calibrate`, {
@@ -226,13 +226,13 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
           notes: calForm.notes,
         },
       });
-      setNotice(`Calibration for flowmeter ${calTarget.code} saved successfully.`);
+      toast.success(`Calibration for flowmeter ${calTarget.code} saved successfully.`);
       setCalTarget(null);
       loadRefs();
       flowmetersQ.refetch();
       fmHistoryQ.refetch();
     } catch (err) {
-      setCalError(err.message);
+      toast.error(err.message || 'Failed to save calibration.');
     } finally {
       setCalBusy(false);
     }
@@ -248,7 +248,6 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     new_reading: '0',
     reason: '',
   });
-  const [relError, setRelError] = useState('');
   const [relBusy, setRelBusy] = useState(false);
 
   const openRelocate = (fm) => {
@@ -263,15 +262,13 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
       new_reading: String(Number(fm.current_reading)),
       reason: '',
     });
-    setRelError('');
   };
 
   const handleRelocateSubmit = async (e) => {
     e.preventDefault();
     if (!relocateTarget) return;
-    setRelError('');
     if (!relForm.target_storage_id) {
-      setRelError('Please select a target storage for the flowmeter.');
+      toast.warning('Please select a target storage for the flowmeter.');
       return;
     }
     setRelBusy(true);
@@ -287,7 +284,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
           reason: relForm.reason,
         },
       });
-      setNotice(
+      toast.success(
         `Flowmeter ${res.code} relocated to ${res.storage_code} (${res.storage_name}).`
       );
       setRelocateTarget(null);
@@ -295,7 +292,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
       flowmetersQ.refetch();
       fmHistoryQ.refetch();
     } catch (err) {
-      setRelError(err.message);
+      toast.error(err.message || 'Failed to relocate flowmeter.');
     } finally {
       setRelBusy(false);
     }
@@ -313,7 +310,6 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     reading_b: '',
     reason: '',
   });
-  const [swapError, setSwapError] = useState('');
   const [swapBusy, setSwapBusy] = useState(false);
 
   const selectedFmA = allFlowmeters.find((f) => f.id === swapForm.flowmeter_a_id);
@@ -341,9 +337,8 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
 
   const handleSwapSubmit = async (e) => {
     e.preventDefault();
-    setSwapError('');
     if (!swapForm.flowmeter_a_id || !swapForm.flowmeter_b_id) {
-      setSwapError('Please select Flowmeter A and Flowmeter B from two different storages.');
+      toast.warning('Please select Flowmeter A and Flowmeter B from two different storages.');
       return;
     }
     setSwapBusy(true);
@@ -361,7 +356,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
           reason: swapForm.reason,
         },
       });
-      setNotice(res.message || 'Flowmeters swapped between storages successfully.');
+      toast.success(res.message || 'Flowmeters swapped between storages successfully.');
       setShowSwap(false);
       setSwapForm({
         flowmeter_a_id: '',
@@ -377,7 +372,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
       flowmetersQ.refetch();
       fmHistoryQ.refetch();
     } catch (err) {
-      setSwapError(err.message);
+      toast.error(err.message || 'Failed to swap flowmeters.');
     } finally {
       setSwapBusy(false);
     }
@@ -706,25 +701,13 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
           <Button
             key={t.key}
             variant={subTab === t.key ? 'primary' : 'white'}
-            onClick={() => {
-              setSubTab(t.key);
-              setNotice('');
-            }}
+            onClick={() => setSubTab(t.key)}
             leftIcon={<Icon as={t.icon} size="sm" />}
           >
             {t.label}
           </Button>
         ))}
       </div>
-
-      {notice && (
-        <div className="bg-sky-tint text-brand px-4 py-2.5 text-[12px] font-bold flex items-center justify-between gap-2">
-          <span>{notice}</span>
-          <button type="button" onClick={() => setNotice('')} className="cursor-pointer font-bold">
-            &times;
-          </button>
-        </div>
-      )}
 
       {/* Filter Bar */}
       <Surface elevation="sm" className="p-4 flex flex-wrap items-center justify-between gap-3 relative z-20">
@@ -789,7 +772,6 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
               setCalTarget(null);
               setRelocateTarget(null);
               setShowSwap((v) => !v);
-              setSwapError('');
             }}
             leftIcon={<Icon as={showSwap ? X : ArrowLeftRight} size="sm" />}
           >
@@ -853,11 +835,6 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
                 />
               </FormField>
             </div>
-            {adjError && (
-              <div className="md:col-span-2 lg:col-span-5 bg-danger-soft text-danger px-3.5 py-2.5 text-[12px] font-bold">
-                {adjError}
-              </div>
-            )}
             <div className="md:col-span-2 lg:col-span-5 flex justify-end gap-2">
               <Button type="button" variant="white" onClick={() => setShowAdjust(false)}>
                 Cancel
@@ -1007,12 +984,6 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
               </FormField>
             </div>
 
-            {swapError && (
-              <div className="md:col-span-2 lg:col-span-3 bg-danger-soft text-danger px-3.5 py-2.5 text-[12px] font-bold">
-                {swapError}
-              </div>
-            )}
-
             <div className="md:col-span-2 lg:col-span-3 flex justify-end gap-2">
               <Button type="button" variant="white" onClick={() => setShowSwap(false)}>
                 Cancel
@@ -1093,11 +1064,6 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
                 />
               </FormField>
             </div>
-            {relError && (
-              <div className="md:col-span-2 lg:col-span-4 bg-danger-soft text-danger px-3.5 py-2.5 text-[12px] font-bold">
-                {relError}
-              </div>
-            )}
             <div className="md:col-span-2 lg:col-span-4 flex justify-end gap-2">
               <Button type="button" variant="white" onClick={() => setRelocateTarget(null)}>
                 Cancel
@@ -1158,11 +1124,6 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
                 required
               />
             </FormField>
-            {calError && (
-              <div className="md:col-span-2 lg:col-span-4 bg-danger-soft text-danger px-3.5 py-2.5 text-[12px] font-bold">
-                {calError}
-              </div>
-            )}
             <div className="md:col-span-2 lg:col-span-4 flex justify-end gap-2">
               <Button type="button" variant="white" onClick={() => setCalTarget(null)}>
                 Cancel

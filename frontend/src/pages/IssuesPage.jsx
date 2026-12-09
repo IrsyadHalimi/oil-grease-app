@@ -18,6 +18,7 @@ import { FormField, Pagination, SearchInput, SearchableSelect } from '../compone
 import { DataTable } from '../components/organisms';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../context/ConfirmContext';
+import { useToast } from '../context/ToastContext';
 import { useDebounce } from '../hooks/useDebounce';
 import { usePaginatedQuery } from '../hooks/usePaginatedQuery';
 import {
@@ -37,6 +38,7 @@ import {
 export function IssuesPage({ initialSearch = '', searchNonce = 0, onOpenFlowmeterSwap }) {
   const { user, hasPermission } = useAuth();
   const confirm = useConfirm();
+  const toast = useToast();
   const canCreate = hasPermission('issue:create');
   const canVoid = hasPermission('issue:void');
   const canRelocate = hasPermission('flowmeter:relocate');
@@ -69,8 +71,8 @@ export function IssuesPage({ initialSearch = '', searchNonce = 0, onOpenFlowmete
         setFlowmeters(fm.items || []);
         setEquipments(eq.items || []);
       })
-      .catch(() => {});
-  }, []);
+      .catch((err) => toast.error(err.message || 'Failed to load flowmeters and equipment data.'));
+  }, [toast]);
 
   useEffect(() => {
     loadRefs();
@@ -109,7 +111,6 @@ export function IssuesPage({ initialSearch = '', searchNonce = 0, onOpenFlowmete
     receiver_name: '',
     notes: '',
   });
-  const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   // Default storage to user's assigned_storage_id or first Lube Truck / Station
@@ -186,9 +187,8 @@ export function IssuesPage({ initialSearch = '', searchNonce = 0, onOpenFlowmete
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setFormError('');
     if (!form.storage_id || !form.flowmeter_id || !form.equipment_id) {
-      setFormError('Please select a Storage, Flowmeter, and Equipment Unit first.');
+      toast.warning('Please select a Storage, Flowmeter, and Equipment Unit first.');
       return;
     }
     setSubmitting(true);
@@ -223,10 +223,11 @@ export function IssuesPage({ initialSearch = '', searchNonce = 0, onOpenFlowmete
         receiver_name: '',
         notes: '',
       }));
+      toast.success('Flowmeter issue posted successfully.');
       loadRefs();
       refetch();
     } catch (err) {
-      setFormError(err.message || 'Failed to record flowmeter issue');
+      toast.error(err.message || 'Failed to record flowmeter issue.');
     } finally {
       setSubmitting(false);
     }
@@ -245,10 +246,11 @@ export function IssuesPage({ initialSearch = '', searchNonce = 0, onOpenFlowmete
         method: 'POST',
         body: { reason: 'Voided issue transaction via app' },
       });
+      toast.success(`Issue ${row.issue_number} has been voided.`);
       loadRefs();
       refetch();
     } catch (err) {
-      alert(err.message);
+      toast.error(err.message || 'Failed to void issue transaction.');
     }
   };
 
@@ -653,12 +655,6 @@ export function IssuesPage({ initialSearch = '', searchNonce = 0, onOpenFlowmete
                 />
               </FormField>
             </div>
-
-            {formError && (
-              <div className="md:col-span-2 lg:col-span-3 bg-danger-soft text-danger px-3.5 py-2.5 text-[12px] font-bold">
-                {formError}
-              </div>
-            )}
 
             <div className="md:col-span-2 lg:col-span-3 flex justify-end gap-2">
               <Button type="button" variant="white" onClick={() => setShowForm(false)}>

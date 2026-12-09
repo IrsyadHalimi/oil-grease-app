@@ -18,6 +18,7 @@ import { FormField, Pagination, SearchInput, SearchableSelect } from '../compone
 import { DataTable } from '../components/organisms';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../context/ConfirmContext';
+import { useToast } from '../context/ToastContext';
 import { useDebounce } from '../hooks/useDebounce';
 import { usePaginatedQuery } from '../hooks/usePaginatedQuery';
 import {
@@ -34,6 +35,7 @@ import {
 export function TransfersPage({ initialSearch = '', searchNonce = 0, onOpenFlowmeterSwap }) {
   const { hasPermission } = useAuth();
   const confirm = useConfirm();
+  const toast = useToast();
   const canCreate = hasPermission('transfer:create');
   const canVoid = hasPermission('transfer:void');
   const canRelocate = hasPermission('flowmeter:relocate');
@@ -62,8 +64,8 @@ export function TransfersPage({ initialSearch = '', searchNonce = 0, onOpenFlowm
         setStorages(st.items || []);
         setFlowmeters(fm.items || []);
       })
-      .catch(() => {});
-  }, []);
+      .catch((err) => toast.error(err.message || 'Failed to load storage and flowmeter data.'));
+  }, [toast]);
 
   useEffect(() => {
     loadRefs();
@@ -95,7 +97,6 @@ export function TransfersPage({ initialSearch = '', searchNonce = 0, onOpenFlowm
     received_by_name: '',
     notes: '',
   });
-  const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   // Default source storage to Main Warehouse
@@ -145,9 +146,8 @@ export function TransfersPage({ initialSearch = '', searchNonce = 0, onOpenFlowm
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setFormError('');
     if (!form.source_storage_id || !form.destination_storage_id || !form.source_flowmeter_id) {
-      setFormError('Please select a Source Storage, Source Flowmeter, and Destination Storage.');
+      toast.warning('Please select a Source Storage, Source Flowmeter, and Destination Storage.');
       return;
     }
     setSubmitting(true);
@@ -175,10 +175,11 @@ export function TransfersPage({ initialSearch = '', searchNonce = 0, onOpenFlowm
         received_by_name: '',
         notes: '',
       }));
+      toast.success('Inter-storage transfer posted successfully.');
       loadRefs();
       refetch();
     } catch (err) {
-      setFormError(err.message || 'Failed to record storage transfer');
+      toast.error(err.message || 'Failed to record storage transfer.');
     } finally {
       setSubmitting(false);
     }
@@ -197,10 +198,11 @@ export function TransfersPage({ initialSearch = '', searchNonce = 0, onOpenFlowm
         method: 'POST',
         body: { reason: 'Voided inter-storage transfer via app' },
       });
+      toast.success(`Transfer ${row.transfer_number} has been voided.`);
       loadRefs();
       refetch();
     } catch (err) {
-      alert(err.message);
+      toast.error(err.message || 'Failed to void transfer.');
     }
   };
 
@@ -509,12 +511,6 @@ export function TransfersPage({ initialSearch = '', searchNonce = 0, onOpenFlowm
                 />
               </FormField>
             </div>
-
-            {formError && (
-              <div className="md:col-span-2 lg:col-span-3 bg-danger-soft text-danger px-3.5 py-2.5 text-[12px] font-bold">
-                {formError}
-              </div>
-            )}
 
             <div className="md:col-span-2 lg:col-span-3 flex justify-end gap-2">
               <Button type="button" variant="white" onClick={() => setShowForm(false)}>

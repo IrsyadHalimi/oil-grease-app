@@ -21,6 +21,7 @@ import {
   Text,
 } from '../components/atoms';
 import { FormField, SearchableSelect, StatCard } from '../components/molecules';
+import { useToast } from '../context/ToastContext';
 import { usePersistedState } from '../hooks/usePersistedState';
 import {
   CATEGORY_OPTIONS,
@@ -30,6 +31,7 @@ import {
 } from '../utils/format';
 
 export function DashboardPage({ onNavigate }) {
+  const toast = useToast();
   const [filters, setFilters] = usePersistedState('dashboard_filters', {
     site_id: '',
     storage_id: '',
@@ -57,20 +59,21 @@ export function DashboardPage({ onNavigate }) {
           }))
         );
       })
-      .catch(() => {});
-  }, []);
+      .catch((err) => toast.error(err.message || 'Failed to load dashboard filters.'));
+  }, [toast]);
 
   const loadAnalytics = useCallback(async () => {
     setLoading(true);
     try {
       const data = await apiRequest('/analytics/overview', { params: filters });
       setAnalytics(data);
-    } catch {
+    } catch (err) {
       setAnalytics(null);
+      toast.error(err.message || 'Failed to load analytics overview.');
     } finally {
       setLoading(false);
     }
-  }, [filters]);
+  }, [filters, toast]);
 
   useEffect(() => {
     loadAnalytics();

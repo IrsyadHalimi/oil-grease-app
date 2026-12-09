@@ -12,6 +12,7 @@ import {
 } from '../components/atoms';
 import { FormField, Pagination, SearchableSelect } from '../components/molecules';
 import { DataTable } from '../components/organisms';
+import { useToast } from '../context/ToastContext';
 import { usePaginatedQuery } from '../hooks/usePaginatedQuery';
 import { usePersistedState } from '../hooks/usePersistedState';
 import {
@@ -23,11 +24,11 @@ import {
 } from '../utils/format';
 
 export function MastersPage() {
+  const toast = useToast();
   const [tab, setTab] = usePersistedState('masters_subtab', 'storages');
   const [sites, setSites] = useState([]);
   const [storages, setStorages] = useState([]);
   const [products, setProducts] = useState([]);
-  const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
   const reloadDropdowns = () => {
@@ -41,7 +42,7 @@ export function MastersPage() {
         setStorages(st.items || []);
         setProducts(pr.items || []);
       })
-      .catch(() => {});
+      .catch((err) => toast.error(err.message || 'Failed to load master dropdowns.'));
   };
 
   useEffect(() => {
@@ -63,16 +64,16 @@ export function MastersPage() {
   const [supForm, setSupForm] = useState({ code: '', name: '', contact_person: '', phone: '', email: '' });
   const [siteForm, setSiteForm] = useState({ code: '', name: '', region: '' });
 
-  const submitMaster = async (e, endpoint, body, onSuccess) => {
+  const submitMaster = async (e, endpoint, body, onSuccess, successMsg = 'Master data saved successfully.') => {
     e.preventDefault();
-    setError('');
     setSaving(true);
     try {
       await apiRequest(endpoint, { method: 'POST', body });
       onSuccess();
       reloadDropdowns();
+      toast.success(successMsg);
     } catch (err) {
-      setError(err.message || 'Failed to save master data');
+      toast.error(err.message || 'Failed to save master data.');
     } finally {
       setSaving(false);
     }
@@ -96,20 +97,13 @@ export function MastersPage() {
           <Button
             key={t.key}
             variant={tab === t.key ? 'primary' : 'white'}
-            onClick={() => {
-              setTab(t.key);
-              setError('');
-            }}
+            onClick={() => setTab(t.key)}
             leftIcon={<Icon as={t.icon} size="sm" />}
           >
             {t.label}
           </Button>
         ))}
       </div>
-
-      {error && (
-        <div className="bg-danger-soft text-danger px-4 py-2.5 text-[12px] font-bold">{error}</div>
-      )}
 
       {/* 1. STORAGES */}
       {tab === 'storages' && (

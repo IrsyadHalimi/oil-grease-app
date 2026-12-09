@@ -15,6 +15,7 @@ import {
 import { FormField, Pagination, SearchInput, SearchableSelect } from '../components/molecules';
 import { DataTable } from '../components/organisms';
 import { useConfirm } from '../context/ConfirmContext';
+import { useToast } from '../context/ToastContext';
 import { useDebounce } from '../hooks/useDebounce';
 import { usePaginatedQuery } from '../hooks/usePaginatedQuery';
 import { usePersistedState } from '../hooks/usePersistedState';
@@ -35,14 +36,13 @@ const EMPTY_USER_FORM = {
 
 export function AdminSettingsPage() {
   const confirm = useConfirm();
+  const toast = useToast();
   const [subTab, setSubTab] = usePersistedState('settings_subtab', 'users');
   const [permissions, setPermissions] = useState([]);
   const [rolesList, setRolesList] = useState([]);
   const [sites, setSites] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [storages, setStorages] = useState([]);
-  const [notice, setNotice] = useState('');
-  const [error, setError] = useState('');
 
   // User search & filter
   const [userSearch, setUserSearch] = useState('');
@@ -64,7 +64,7 @@ export function AdminSettingsPage() {
         setDepartments(d.items || []);
         setStorages(st.items || []);
       })
-      .catch(() => {});
+      .catch((err) => toast.error(err.message || 'Failed to load settings reference data.'));
   };
 
   useEffect(() => {
@@ -102,8 +102,6 @@ export function AdminSettingsPage() {
     setEditingUser(null);
     setUserForm({ ...EMPTY_USER_FORM, password: '' });
     setShowUserForm(true);
-    setError('');
-    setNotice('');
   };
 
   const openEditUser = (row) => {
@@ -122,8 +120,6 @@ export function AdminSettingsPage() {
       is_active: row.is_active,
     });
     setShowUserForm(true);
-    setError('');
-    setNotice('');
   };
 
   const openChangePassword = (row) => {
@@ -131,24 +127,20 @@ export function AdminSettingsPage() {
     setEditingUser(null);
     setPasswordTarget(row);
     setPasswordForm({ password: '', confirm_password: '' });
-    setError('');
-    setNotice('');
   };
 
   const handleSaveUser = async (e) => {
     e.preventDefault();
-    setError('');
-    setNotice('');
 
     const isEdit = Boolean(editingUser);
     const trimmedPassword = userForm.password.trim();
 
     if (!isEdit && trimmedPassword.length < 6) {
-      setError('Password must be at least 6 characters.');
+      toast.warning('Password must be at least 6 characters.');
       return;
     }
     if (isEdit && trimmedPassword && trimmedPassword.length < 6) {
-      setError('New password must be at least 6 characters.');
+      toast.warning('New password must be at least 6 characters.');
       return;
     }
 
@@ -189,7 +181,7 @@ export function AdminSettingsPage() {
             scope_site_id: userForm.site_id || null,
           },
         });
-        setNotice(
+        toast.success(
           `User ${userForm.full_name} updated${trimmedPassword ? ' (password changed)' : ''}.`
         );
       } else {
@@ -207,14 +199,14 @@ export function AdminSettingsPage() {
             role_ids: userForm.role_ids,
           },
         });
-        setNotice(`User ${userForm.full_name} added successfully.`);
+        toast.success(`User ${userForm.full_name} added successfully.`);
       }
       setShowUserForm(false);
       setEditingUser(null);
       setUserForm(EMPTY_USER_FORM);
       usersQ.refetch();
     } catch (err) {
-      setError(err.message || (isEdit ? 'Failed to update user' : 'Failed to add user'));
+      toast.error(err.message || (isEdit ? 'Failed to update user.' : 'Failed to add user.'));
     } finally {
       setSavingUser(false);
     }
@@ -223,17 +215,15 @@ export function AdminSettingsPage() {
   const handleChangePasswordSubmit = async (e) => {
     e.preventDefault();
     if (!passwordTarget) return;
-    setError('');
-    setNotice('');
 
     const pwd = passwordForm.password.trim();
     const confirmPwd = passwordForm.confirm_password.trim();
     if (pwd.length < 6) {
-      setError('New password must be at least 6 characters.');
+      toast.warning('New password must be at least 6 characters.');
       return;
     }
     if (pwd !== confirmPwd) {
-      setError('Password confirmation does not match.');
+      toast.warning('Password confirmation does not match.');
       return;
     }
 
@@ -251,11 +241,11 @@ export function AdminSettingsPage() {
         method: 'PATCH',
         body: { password: pwd },
       });
-      setNotice(`Password updated for ${passwordTarget.full_name}.`);
+      toast.success(`Password updated for ${passwordTarget.full_name}.`);
       setPasswordTarget(null);
       setPasswordForm({ password: '', confirm_password: '' });
     } catch (err) {
-      setError(err.message || 'Failed to update password');
+      toast.error(err.message || 'Failed to update password.');
     } finally {
       setSavingPassword(false);
     }
@@ -271,17 +261,15 @@ export function AdminSettingsPage() {
     });
     if (!ok) return;
 
-    setError('');
-    setNotice('');
     try {
       await apiRequest(`/users/${row.id}`, {
         method: 'PATCH',
         body: { is_active: nextActive },
       });
-      setNotice(`User ${row.full_name} is now ${nextActive ? 'Active' : 'Inactive'}.`);
+      toast.success(`User ${row.full_name} is now ${nextActive ? 'Active' : 'Inactive'}.`);
       usersQ.refetch();
     } catch (err) {
-      setError(err.message || 'Failed to update account status');
+      toast.error(err.message || 'Failed to update account status.');
     }
   };
 
@@ -293,8 +281,6 @@ export function AdminSettingsPage() {
 
   const handleCreateRole = async (e) => {
     e.preventDefault();
-    setError('');
-    setNotice('');
     setSavingRole(true);
     try {
       await apiRequest('/roles', {
@@ -302,11 +288,11 @@ export function AdminSettingsPage() {
         body: { ...roleForm, permission_ids: [] },
       });
       setRoleForm({ code: '', name: '', description: '' });
-      setNotice('New role created successfully.');
+      toast.success('New role created successfully.');
       rolesQ.refetch();
       loadRefs();
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message || 'Failed to create role.');
     } finally {
       setSavingRole(false);
     }
@@ -315,8 +301,6 @@ export function AdminSettingsPage() {
   const openRolePerms = (role) => {
     setSelectedRole(role);
     setRolePermIds(new Set((role.permissions || []).map((p) => p.id)));
-    setNotice('');
-    setError('');
   };
 
   const togglePerm = (pid) => {
@@ -330,18 +314,16 @@ export function AdminSettingsPage() {
 
   const saveRolePerms = async () => {
     if (!selectedRole) return;
-    setError('');
-    setNotice('');
     try {
       await apiRequest(`/roles/${selectedRole.id}/permissions`, {
         method: 'PUT',
         body: { permission_ids: Array.from(rolePermIds) },
       });
-      setNotice(`Permissions updated for role ${selectedRole.name}.`);
+      toast.success(`Permissions updated for role ${selectedRole.name}.`);
       rolesQ.refetch();
       loadRefs();
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message || 'Failed to update role permissions.');
     }
   };
 
@@ -372,23 +354,6 @@ export function AdminSettingsPage() {
           Roles &amp; Permission Matrix
         </Button>
       </div>
-
-      {notice && (
-        <div className="bg-sky-tint text-brand px-4 py-2.5 text-[12px] font-bold flex items-center justify-between gap-2">
-          <span>{notice}</span>
-          <button type="button" onClick={() => setNotice('')} className="cursor-pointer font-bold">
-            &times;
-          </button>
-        </div>
-      )}
-      {error && (
-        <div className="bg-danger-soft text-danger px-4 py-2.5 text-[12px] font-bold flex items-center justify-between gap-2">
-          <span>{error}</span>
-          <button type="button" onClick={() => setError('')} className="cursor-pointer font-bold">
-            &times;
-          </button>
-        </div>
-      )}
 
       {/* USERS & LUBE OPERATORS */}
       {subTab === 'users' && (

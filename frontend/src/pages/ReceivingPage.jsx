@@ -18,6 +18,7 @@ import { FormField, Pagination, SearchInput, SearchableSelect } from '../compone
 import { DataTable } from '../components/organisms';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../context/ConfirmContext';
+import { useToast } from '../context/ToastContext';
 import { useDebounce } from '../hooks/useDebounce';
 import { usePaginatedQuery } from '../hooks/usePaginatedQuery';
 import {
@@ -35,6 +36,7 @@ import {
 export function ReceivingPage({ initialSearch = '', searchNonce = 0 }) {
   const { hasPermission } = useAuth();
   const confirm = useConfirm();
+  const toast = useToast();
   const canCreate = hasPermission('receiving:create');
   const canVoid = hasPermission('receiving:void');
 
@@ -65,8 +67,8 @@ export function ReceivingPage({ initialSearch = '', searchNonce = 0 }) {
         setSuppliers(sup.items || []);
         setProducts(pr.items || []);
       })
-      .catch(() => {});
-  }, []);
+      .catch((err) => toast.error(err.message || 'Failed to load receiving master data.'));
+  }, [toast]);
 
   const queryParams = useMemo(
     () => ({
@@ -99,7 +101,6 @@ export function ReceivingPage({ initialSearch = '', searchNonce = 0 }) {
     batch_number: '',
     notes: '',
   });
-  const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   // Auto-select Main Warehouse default when opening form
@@ -124,7 +125,10 @@ export function ReceivingPage({ initialSearch = '', searchNonce = 0 }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setFormError('');
+    if (!form.storage_id || !form.supplier_id || !form.product_id) {
+      toast.warning('Please select a Destination Storage, Supplier, and Product first.');
+      return;
+    }
     setSubmitting(true);
     try {
       await apiRequest('/receiving', {
@@ -155,9 +159,10 @@ export function ReceivingPage({ initialSearch = '', searchNonce = 0 }) {
         batch_number: '',
         notes: '',
       }));
+      toast.success('Goods receipt posted and stock updated.');
       refetch();
     } catch (err) {
-      setFormError(err.message || 'Failed to save goods receipt');
+      toast.error(err.message || 'Failed to save goods receipt.');
     } finally {
       setSubmitting(false);
     }
@@ -176,9 +181,10 @@ export function ReceivingPage({ initialSearch = '', searchNonce = 0 }) {
         method: 'POST',
         body: { reason: 'Voided by admin/warehouse via app' },
       });
+      toast.success(`Goods receipt ${row.receipt_number} has been voided.`);
       refetch();
     } catch (err) {
-      alert(err.message);
+      toast.error(err.message || 'Failed to void goods receipt.');
     }
   };
 
@@ -479,12 +485,6 @@ export function ReceivingPage({ initialSearch = '', searchNonce = 0 }) {
                 />
               </FormField>
             </div>
-
-            {formError && (
-              <div className="md:col-span-2 lg:col-span-3 bg-danger-soft text-danger px-3.5 py-2.5 text-[12px] font-bold">
-                {formError}
-              </div>
-            )}
 
             <div className="md:col-span-2 lg:col-span-3 flex justify-end gap-2">
               <Button type="button" variant="white" onClick={() => setShowForm(false)}>

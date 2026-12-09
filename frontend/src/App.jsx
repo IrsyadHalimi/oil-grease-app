@@ -13,8 +13,10 @@ import { Heading, Skeleton, Text } from './components/atoms';
 import { GlobalSearch } from './components/molecules';
 import { AdminSidebar, AdminTopbar } from './components/organisms';
 import { AdminTemplate } from './components/templates';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ConfirmProvider, useConfirm } from './context/ConfirmContext';
+import { ToastProvider } from './context/ToastContext';
 import { usePersistedState } from './hooks/usePersistedState';
 import { AdminSettingsPage } from './pages/AdminSettingsPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -260,10 +262,14 @@ function AppGate() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <ConfirmProvider>
-        <AppGate />
-      </ConfirmProvider>
-    </AuthProvider>
+    <ErrorBoundary>
+      <ToastProvider>
+        <AuthProvider>
+          <ConfirmProvider>
+            <AppGate />
+          </ConfirmProvider>
+        </AuthProvider>
+      </ToastProvider>
+    </ErrorBoundary>
   );
 }
