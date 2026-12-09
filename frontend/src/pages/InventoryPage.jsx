@@ -22,6 +22,7 @@ import {
   Surface,
   Text,
   TextInput,
+  TimeInput,
 } from '../components/atoms';
 import { FormField, Pagination, SearchInput, SearchableSelect } from '../components/molecules';
 import { DataTable } from '../components/organisms';
@@ -34,7 +35,9 @@ import {
   formatCurrency,
   formatMeter,
   formatQty,
+  formatTime,
   getStatusBadgeVariant,
+  nowTimeISO,
   todayISO,
 } from '../utils/format';
 
@@ -144,10 +147,11 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     enabled: subTab === 'ledger',
   });
 
-  // Stock Opname Adjustment Panel
+  // Stock Count Adjustment Panel
   const [showAdjust, setShowAdjust] = useState(false);
   const [adjForm, setAdjForm] = useState({
     adjustment_date: todayISO(),
+    adjustment_time: nowTimeISO(),
     storage_id: '',
     product_id: '',
     actual_quantity: '0',
@@ -165,6 +169,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
         method: 'POST',
         body: {
           adjustment_date: adjForm.adjustment_date,
+          adjustment_time: adjForm.adjustment_time || nowTimeISO(),
           storage_id: adjForm.storage_id,
           product_id: adjForm.product_id,
           actual_quantity: Number(adjForm.actual_quantity || 0),
@@ -172,8 +177,8 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
         },
       });
       setShowAdjust(false);
-      setAdjForm((p) => ({ ...p, notes: '' }));
-      setNotice('Stock opname adjustment berhasil disimpan.');
+      setAdjForm((p) => ({ ...p, adjustment_time: nowTimeISO(), notes: '' }));
+      setNotice('Stock count adjustment saved successfully.');
       stocksQ.refetch();
     } catch (err) {
       setAdjError(err.message);
@@ -187,6 +192,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
   const [calForm, setCalForm] = useState({
     new_reading: '0',
     calibration_date: todayISO(),
+    calibration_time: nowTimeISO(),
     notes: '',
   });
   const [calError, setCalError] = useState('');
@@ -199,7 +205,8 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     setCalForm({
       new_reading: String(Number(fm.current_reading)),
       calibration_date: todayISO(),
-      notes: 'Kalibrasi / reset meter berkala',
+      calibration_time: nowTimeISO(),
+      notes: 'Routine meter calibration / reset',
     });
     setCalError('');
   };
@@ -215,10 +222,11 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
         body: {
           new_reading: Number(calForm.new_reading || 0),
           calibration_date: calForm.calibration_date,
+          calibration_time: calForm.calibration_time || nowTimeISO(),
           notes: calForm.notes,
         },
       });
-      setNotice(`Kalibrasi flowmeter ${calTarget.code} berhasil disimpan.`);
+      setNotice(`Calibration for flowmeter ${calTarget.code} saved successfully.`);
       setCalTarget(null);
       loadRefs();
       flowmetersQ.refetch();
@@ -236,6 +244,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     target_storage_id: '',
     target_product_id: '',
     effective_date: todayISO(),
+    effective_time: nowTimeISO(),
     new_reading: '0',
     reason: '',
   });
@@ -250,6 +259,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
       target_storage_id: '',
       target_product_id: fm.product_id,
       effective_date: todayISO(),
+      effective_time: nowTimeISO(),
       new_reading: String(Number(fm.current_reading)),
       reason: '',
     });
@@ -261,7 +271,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     if (!relocateTarget) return;
     setRelError('');
     if (!relForm.target_storage_id) {
-      setRelError('Pilih storage tujuan relokasi flowmeter.');
+      setRelError('Please select a target storage for the flowmeter.');
       return;
     }
     setRelBusy(true);
@@ -272,12 +282,13 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
           target_storage_id: relForm.target_storage_id,
           target_product_id: relForm.target_product_id || null,
           effective_date: relForm.effective_date,
+          effective_time: relForm.effective_time || nowTimeISO(),
           new_reading: Number(relForm.new_reading || 0),
           reason: relForm.reason,
         },
       });
       setNotice(
-        `Flowmeter ${res.code} berhasil dipindahkan ke ${res.storage_code} (${res.storage_name}).`
+        `Flowmeter ${res.code} relocated to ${res.storage_code} (${res.storage_name}).`
       );
       setRelocateTarget(null);
       loadRefs();
@@ -297,6 +308,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     flowmeter_b_id: '',
     swap_products: false,
     effective_date: todayISO(),
+    effective_time: nowTimeISO(),
     reading_a: '',
     reading_b: '',
     reason: '',
@@ -331,7 +343,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     e.preventDefault();
     setSwapError('');
     if (!swapForm.flowmeter_a_id || !swapForm.flowmeter_b_id) {
-      setSwapError('Pilih Flowmeter A dan Flowmeter B dari dua storage berbeda.');
+      setSwapError('Please select Flowmeter A and Flowmeter B from two different storages.');
       return;
     }
     setSwapBusy(true);
@@ -343,18 +355,20 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
           flowmeter_b_id: swapForm.flowmeter_b_id,
           swap_products: swapForm.swap_products,
           effective_date: swapForm.effective_date,
+          effective_time: swapForm.effective_time || nowTimeISO(),
           reading_a: swapForm.reading_a !== '' ? Number(swapForm.reading_a) : null,
           reading_b: swapForm.reading_b !== '' ? Number(swapForm.reading_b) : null,
           reason: swapForm.reason,
         },
       });
-      setNotice(res.message || 'Pertukaran flowmeter antar storage berhasil.');
+      setNotice(res.message || 'Flowmeters swapped between storages successfully.');
       setShowSwap(false);
       setSwapForm({
         flowmeter_a_id: '',
         flowmeter_b_id: '',
         swap_products: false,
         effective_date: todayISO(),
+        effective_time: nowTimeISO(),
         reading_a: '',
         reading_b: '',
         reason: '',
@@ -395,7 +409,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
   const stockColumns = [
     {
       key: 'storage_code',
-      label: 'Storage / Lokasi',
+      label: 'Storage / Location',
       render: (_, r) => (
         <div>
           <div className="font-bold text-ink">
@@ -409,7 +423,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     },
     {
       key: 'product_code',
-      label: 'Produk Oil & Grease',
+      label: 'Oil & Grease Product',
       render: (_, r) => (
         <div>
           <div className="font-bold text-brand">{r.product_code}</div>
@@ -421,7 +435,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     },
     {
       key: 'quantity',
-      label: 'Saldo Stok Live',
+      label: 'Live Balance',
       render: (_, r) => (
         <span className={`font-bold ${r.is_low_stock ? 'text-danger' : 'text-ink'}`}>
           {formatQty(r.quantity, r.uom)}
@@ -430,22 +444,22 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     },
     {
       key: 'min_stock_level',
-      label: 'Min. Stok',
+      label: 'Min. Stock',
       render: (_, r) => <span>{formatQty(r.min_stock_level, r.uom)}</span>,
     },
     {
       key: 'stock_value',
-      label: 'Nilai Persediaan',
+      label: 'Inventory Value',
       render: (val) => <span className="font-bold">{formatCurrency(val)}</span>,
     },
     {
       key: 'status',
-      label: 'Kondisi',
+      label: 'Status',
       render: (_, r) =>
         r.is_low_stock ? (
           <Badge variant="danger">LOW STOCK</Badge>
         ) : (
-          <Badge variant="blue">AMAN</Badge>
+          <Badge variant="blue">OK</Badge>
         ),
     },
   ];
@@ -453,7 +467,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
   const fmColumns = [
     {
       key: 'code',
-      label: 'Kode Flowmeter / SN',
+      label: 'Flowmeter Code / SN',
       render: (_, r) => (
         <div>
           <div className="font-bold text-brand">{r.code}</div>
@@ -465,7 +479,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     },
     {
       key: 'storage_code',
-      label: 'Posisi Storage Saat Ini',
+      label: 'Current Storage',
       render: (_, r) => (
         <div>
           <div className="font-bold text-ink">{r.storage_code}</div>
@@ -475,7 +489,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     },
     {
       key: 'product_code',
-      label: 'Produk Terikat',
+      label: 'Assigned Product',
       render: (_, r) => (
         <div>
           <div className="font-bold text-ink">{r.product_code}</div>
@@ -485,7 +499,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     },
     {
       key: 'current_reading',
-      label: 'Totalizer Terkini',
+      label: 'Current Totalizer',
       render: (_, r) => (
         <span className="font-bold text-brand">
           {formatMeter(r.current_reading)} {r.uom}
@@ -494,17 +508,17 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     },
     {
       key: 'current_stock',
-      label: 'Stok Tangki Terkait',
+      label: 'Linked Tank Stock',
       render: (_, r) => <span className="font-bold">{formatQty(r.current_stock, r.uom)}</span>,
     },
     {
       key: 'last_calibrated_at',
-      label: 'Kalibrasi',
+      label: 'Last Calibrated',
       render: (val) => <span>{val || '-'}</span>,
     },
     {
       key: 'actions',
-      label: 'Aksi Lapangan',
+      label: 'Field Actions',
       render: (_, r) => (
         <div className="flex flex-wrap items-center gap-1.5">
           {canRelocate && (
@@ -514,16 +528,16 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
               onClick={() => openRelocate(r)}
               leftIcon={<Icon as={MoveRight} size={13} />}
             >
-              Pindah
+              Relocate
             </Button>
           )}
           {canAdjust && (
             <Button variant="white" size="sm" onClick={() => openCalibrate(r)}>
-              Kalibrasi
+              Calibrate
             </Button>
           )}
           {!canRelocate && !canAdjust && (
-            <Badge variant={r.is_active ? 'blue' : 'muted'}>{r.is_active ? 'Aktif' : 'Nonaktif'}</Badge>
+            <Badge variant={r.is_active ? 'blue' : 'muted'}>{r.is_active ? 'Active' : 'Inactive'}</Badge>
           )}
         </div>
       ),
@@ -533,11 +547,13 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
   const fmHistoryColumns = [
     {
       key: 'event_date',
-      label: 'Tanggal / Aksi',
+      label: 'Date & Time / Event',
       render: (_, r) => (
         <div>
           <Badge variant={getStatusBadgeVariant(r.event_type)}>{r.event_type}</Badge>
-          <div className="text-[12px] text-ink-muted mt-1">{r.event_date}</div>
+          <div className="text-[12px] text-ink-muted mt-1">
+            {r.event_date} &bull; {formatTime(r.event_time)}
+          </div>
         </div>
       ),
     },
@@ -549,7 +565,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
           <div className="font-bold text-brand">{r.flowmeter_code}</div>
           {r.counterpart_flowmeter_code && (
             <div className="text-[12px] text-ink-muted">
-              Tukar dengan: <strong>{r.counterpart_flowmeter_code}</strong>
+              Swapped with: <strong>{r.counterpart_flowmeter_code}</strong>
             </div>
           )}
         </div>
@@ -557,7 +573,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     },
     {
       key: 'storage_move',
-      label: 'Perpindahan Storage',
+      label: 'Storage Change',
       render: (_, r) => (
         <div className="flex items-center gap-1.5">
           <Badge variant="muted">{r.from_storage_code}</Badge>
@@ -568,7 +584,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     },
     {
       key: 'product_move',
-      label: 'Produk',
+      label: 'Product',
       render: (_, r) =>
         r.from_product_code === r.to_product_code ? (
           <span className="font-bold">{r.to_product_code}</span>
@@ -580,7 +596,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     },
     {
       key: 'reading',
-      label: 'Totalizer (Sebelum -> Sesudah)',
+      label: 'Totalizer (Before -> After)',
       render: (_, r) => (
         <span>
           {formatMeter(r.reading_before)} -&gt; <strong>{formatMeter(r.reading_after)}</strong>
@@ -589,7 +605,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     },
     {
       key: 'actor_name',
-      label: 'Pelaksana & Alasan',
+      label: 'Operator & Reason',
       render: (_, r) => (
         <div>
           <div className="font-bold text-ink">{r.actor_name}</div>
@@ -602,22 +618,24 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
   const mvColumns = [
     {
       key: 'movement_date',
-      label: 'Tanggal / Ref',
+      label: 'Date & Time / Ref',
       render: (_, r) => (
         <div>
           <div className="font-bold text-ink">{r.reference_number}</div>
-          <div className="text-[12px] text-ink-muted">{r.movement_date}</div>
+          <div className="text-[12px] text-ink-muted">
+            {r.movement_date} &bull; {formatTime(r.movement_time)}
+          </div>
         </div>
       ),
     },
     {
       key: 'movement_type',
-      label: 'Tipe Mutasi',
+      label: 'Movement Type',
       render: (val) => <Badge variant={getStatusBadgeVariant(val)}>{val}</Badge>,
     },
     {
       key: 'storage_code',
-      label: 'Storage / Produk',
+      label: 'Storage / Product',
       render: (_, r) => (
         <div>
           <div className="font-bold text-ink">
@@ -644,7 +662,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     },
     {
       key: 'quantity_delta',
-      label: 'Mutasi (+/-)',
+      label: 'Change (+/-)',
       render: (_, r) => {
         const num = Number(r.quantity_delta);
         return (
@@ -657,7 +675,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     },
     {
       key: 'balance',
-      label: 'Saldo (Awal -> Akhir)',
+      label: 'Balance (Before -> After)',
       render: (_, r) => (
         <span className="text-[12px]">
           {formatQty(r.balance_before)} -&gt; <strong>{formatQty(r.balance_after, r.uom)}</strong>
@@ -666,7 +684,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
     },
     {
       key: 'actor_name',
-      label: 'Pelaksana & Catatan',
+      label: 'Operator & Notes',
       render: (_, r) => (
         <div>
           <div className="font-bold text-ink">{r.actor_name}</div>
@@ -681,9 +699,9 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
       {/* Sub-Tabs */}
       <div className="flex flex-wrap gap-2">
         {[
-          { key: 'stocks', label: 'Saldo Stok Storage', icon: Package },
-          { key: 'flowmeters', label: 'Flowmeter, Tukar & Kalibrasi', icon: Gauge },
-          { key: 'ledger', label: 'Kartu Stok (Stock Ledger)', icon: ClipboardList },
+          { key: 'stocks', label: 'Storage Stock Balances', icon: Package },
+          { key: 'flowmeters', label: 'Flowmeters, Swap & Calibration', icon: Gauge },
+          { key: 'ledger', label: 'Stock Ledger', icon: ClipboardList },
         ].map((t) => (
           <Button
             key={t.key}
@@ -714,7 +732,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
           <SearchInput
             value={search}
             onChange={setSearch}
-            placeholder="Cari kode storage, produk, flowmeter, atau ref..."
+            placeholder="Search storage code, product, flowmeter, or ref..."
             className="w-full sm:w-[270px]"
           />
           <div className="w-full sm:w-[220px]">
@@ -722,7 +740,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
               options={storageOpts}
               value={filterStorage}
               onChange={setFilterStorage}
-              placeholder="Semua Storage"
+              placeholder="All Storages"
             />
           </div>
           {subTab === 'stocks' && (
@@ -732,7 +750,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
               onClick={() => setLowOnly((v) => !v)}
               leftIcon={<Icon as={AlertTriangle} size={14} />}
             >
-              {lowOnly ? 'Filter: Low Stock' : 'Hanya Low Stock'}
+              {lowOnly ? 'Filter: Low Stock' : 'Low Stock Only'}
             </Button>
           )}
           {subTab === 'ledger' && (
@@ -740,7 +758,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
               <SearchableSelect
                 options={[
                   { value: 'RECEIVING', label: 'RECEIVING (GR)' },
-                  { value: 'ISSUE', label: 'ISSUE (Alat Berat)' },
+                  { value: 'ISSUE', label: 'ISSUE (Equipment)' },
                   { value: 'TRANSFER_OUT', label: 'TRANSFER OUT' },
                   { value: 'TRANSFER_IN', label: 'TRANSFER IN' },
                   { value: 'ADJUSTMENT', label: 'ADJUSTMENT' },
@@ -748,7 +766,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
                 ]}
                 value={filterMvType}
                 onChange={setFilterMvType}
-                placeholder="Semua Tipe Mutasi"
+                placeholder="All Movement Types"
               />
             </div>
           )}
@@ -760,7 +778,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
             onClick={() => setShowAdjust((v) => !v)}
             leftIcon={<Icon as={showAdjust ? X : Sliders} size="sm" />}
           >
-            {showAdjust ? 'Tutup Opname' : 'Stock Opname / Adjust'}
+            {showAdjust ? 'Close Adjustment' : 'Stock Count / Adjust'}
           </Button>
         )}
 
@@ -775,22 +793,29 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
             }}
             leftIcon={<Icon as={showSwap ? X : ArrowLeftRight} size="sm" />}
           >
-            {showSwap ? 'Tutup Panel Swap' : 'Tukar (Swap) Flowmeter Antar Storage'}
+            {showSwap ? 'Close Swap Panel' : 'Swap Flowmeters Between Storages'}
           </Button>
         )}
       </Surface>
 
-      {/* Stock Opname Adjustment Form */}
+      {/* Stock Count Adjustment Form */}
       {subTab === 'stocks' && showAdjust && canAdjust && (
         <Surface elevation="md" className="p-5 sm:p-6 flex flex-col gap-4 relative z-10">
           <Heading as="h2" size="lg">
-            Stock Opname / Dipping Tank Adjustment
+            Stock Count / Tank Dipping Adjustment
           </Heading>
-          <form onSubmit={handleAdjustSubmit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <FormField label="Tanggal Opname" required>
+          <form onSubmit={handleAdjustSubmit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+            <FormField label="Adjustment Date" required>
               <DateInput
                 value={adjForm.adjustment_date}
                 onChange={(e) => setAdjForm((p) => ({ ...p, adjustment_date: e.target.value }))}
+                required
+              />
+            </FormField>
+            <FormField label="Adjustment Time" required>
+              <TimeInput
+                value={adjForm.adjustment_time}
+                onChange={(e) => setAdjForm((p) => ({ ...p, adjustment_time: e.target.value }))}
                 required
               />
             </FormField>
@@ -799,18 +824,18 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
                 options={storageOpts}
                 value={adjForm.storage_id}
                 onChange={(val) => setAdjForm((p) => ({ ...p, storage_id: val }))}
-                placeholder="Pilih Storage"
+                placeholder="Select Storage"
               />
             </FormField>
-            <FormField label="Produk Oil / Grease" required>
+            <FormField label="Oil / Grease Product" required>
               <SearchableSelect
                 options={productOpts}
                 value={adjForm.product_id}
                 onChange={(val) => setAdjForm((p) => ({ ...p, product_id: val }))}
-                placeholder="Pilih Produk"
+                placeholder="Select Product"
               />
             </FormField>
-            <FormField label="Saldo Aktual Fisik (Dipping)" required>
+            <FormField label="Actual Physical Balance (Dipping)" required>
               <NumberInput
                 value={adjForm.actual_quantity}
                 onChange={(str) => setAdjForm((p) => ({ ...p, actual_quantity: str }))}
@@ -818,27 +843,27 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
                 min={0}
               />
             </FormField>
-            <div className="md:col-span-2 lg:col-span-4">
-              <FormField label="Alasan / Berita Acara Opname" required>
+            <div className="md:col-span-2 lg:col-span-5">
+              <FormField label="Reason / Stock Count Reference" required>
                 <TextInput
                   value={adjForm.notes}
                   onChange={(e) => setAdjForm((p) => ({ ...p, notes: e.target.value }))}
-                  placeholder="Hasil dipping harian tangki bulk / sounding akhir bulan..."
+                  placeholder="Daily bulk tank dipping result / month-end sounding..."
                   required
                 />
               </FormField>
             </div>
             {adjError && (
-              <div className="md:col-span-2 lg:col-span-4 bg-danger-soft text-danger px-3.5 py-2.5 text-[12px] font-bold">
+              <div className="md:col-span-2 lg:col-span-5 bg-danger-soft text-danger px-3.5 py-2.5 text-[12px] font-bold">
                 {adjError}
               </div>
             )}
-            <div className="md:col-span-2 lg:col-span-4 flex justify-end gap-2">
+            <div className="md:col-span-2 lg:col-span-5 flex justify-end gap-2">
               <Button type="button" variant="white" onClick={() => setShowAdjust(false)}>
-                Batal
+                Cancel
               </Button>
               <Button type="submit" variant="primary" disabled={adjBusy}>
-                {adjBusy ? 'Menyimpan...' : 'Simpan Adjustment'}
+                {adjBusy ? 'Saving...' : 'Save Adjustment'}
               </Button>
             </div>
           </form>
@@ -853,10 +878,10 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
               <Icon as={ArrowLeftRight} size="md" className="text-brand" />
               <div>
                 <Heading as="h2" size="lg">
-                  Tukar (Swap) Flowmeter Antar Storage di Lapangan
+                  Swap Flowmeters Between Storages
                 </Heading>
                 <Text size="sm" tone="muted">
-                  Tukar posisi 2 flowmeter secara atomik (mis. LT-01 &lt;-&gt; LT-02). Totalizer fisik tetap mengikuti masing-masing meter dan riwayat transaksi lama tidak berubah.
+                  Atomically swap 2 flowmeters between storages (e.g. LT-01 &lt;-&gt; LT-02). Each meter keeps its physical totalizer and past transaction history stays intact.
                 </Text>
               </div>
             </div>
@@ -871,23 +896,31 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
                 options={fmAOpts}
                 value={swapForm.flowmeter_a_id}
                 onChange={handleSelectFmA}
-                placeholder="Pilih Flowmeter A..."
+                placeholder="Select Flowmeter A..."
               />
             </FormField>
 
-            <FormField label="Flowmeter B (Storage 2 - Berbeda)" required>
+            <FormField label="Flowmeter B (Storage 2 - Different)" required>
               <SearchableSelect
                 options={fmBOpts}
                 value={swapForm.flowmeter_b_id}
                 onChange={handleSelectFmB}
-                placeholder="Pilih Flowmeter B..."
+                placeholder="Select Flowmeter B..."
               />
             </FormField>
 
-            <FormField label="Tanggal Efektif Pertukaran" required>
+            <FormField label="Effective Swap Date" required>
               <DateInput
                 value={swapForm.effective_date}
                 onChange={(e) => setSwapForm((p) => ({ ...p, effective_date: e.target.value }))}
+                required
+              />
+            </FormField>
+
+            <FormField label="Effective Swap Time" required>
+              <TimeInput
+                value={swapForm.effective_time}
+                onChange={(e) => setSwapForm((p) => ({ ...p, effective_time: e.target.value }))}
                 required
               />
             </FormField>
@@ -905,7 +938,7 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
                     <Badge variant="blue">{selectedFmB.storage_code}</Badge>
                   </div>
                   <Text as="div" size="sm" tone="muted">
-                    Totalizer tetap: {formatMeter(selectedFmA.current_reading)} {selectedFmA.uom}
+                    Totalizer kept: {formatMeter(selectedFmA.current_reading)} {selectedFmA.uom}
                   </Text>
                 </div>
 
@@ -919,15 +952,15 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
                     <Badge variant="blue">{selectedFmA.storage_code}</Badge>
                   </div>
                   <Text as="div" size="sm" tone="muted">
-                    Totalizer tetap: {formatMeter(selectedFmB.current_reading)} {selectedFmB.uom}
+                    Totalizer kept: {formatMeter(selectedFmB.current_reading)} {selectedFmB.uom}
                   </Text>
                 </div>
               </div>
             )}
 
             <FormField
-              label={`Verifikasi Totalizer ${selectedFmA?.code || 'Meter A'} (Opsional)`}
-              helper="Biarkan sama jika tidak ada perubahan angka fisik."
+              label={`Verify Totalizer ${selectedFmA?.code || 'Meter A'} (Optional)`}
+              helper="Leave unchanged if the physical reading has not changed."
             >
               <NumberInput
                 value={swapForm.reading_a}
@@ -939,8 +972,8 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
             </FormField>
 
             <FormField
-              label={`Verifikasi Totalizer ${selectedFmB?.code || 'Meter B'} (Opsional)`}
-              helper="Biarkan sama jika tidak ada perubahan angka fisik."
+              label={`Verify Totalizer ${selectedFmB?.code || 'Meter B'} (Optional)`}
+              helper="Leave unchanged if the physical reading has not changed."
             >
               <NumberInput
                 value={swapForm.reading_b}
@@ -958,17 +991,17 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
                   onChange={(e) => setSwapForm((p) => ({ ...p, swap_products: e.target.checked }))}
                 />
                 <span className="text-[12px] text-ink-secondary leading-[1.4]">
-                  <strong>Tukar juga ikatan produk</strong> (centang jika meter di-flushing untuk produk tangki tujuan)
+                  <strong>Also swap assigned products</strong> (check if meters were flushed for the target tank&apos;s product)
                 </span>
               </label>
             </div>
 
             <div className="md:col-span-2 lg:col-span-3">
-              <FormField label="Alasan Pertukaran di Lapangan (Audit Trail)" required>
+              <FormField label="Field Swap Reason (Audit Trail)" required>
                 <TextInput
                   value={swapForm.reason}
                   onChange={(e) => setSwapForm((p) => ({ ...p, reason: e.target.value }))}
-                  placeholder="Contoh: Display flowmeter LT-01 mati, tukar sementara dengan flowmeter LT-02 standby..."
+                  placeholder="Example: LT-01 flowmeter display failed, temporarily swapped with standby LT-02 meter..."
                   required
                 />
               </FormField>
@@ -982,10 +1015,10 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
 
             <div className="md:col-span-2 lg:col-span-3 flex justify-end gap-2">
               <Button type="button" variant="white" onClick={() => setShowSwap(false)}>
-                Batal
+                Cancel
               </Button>
               <Button type="submit" variant="primary" disabled={swapBusy || !selectedFmA || !selectedFmB}>
-                {swapBusy ? 'Memproses Swap...' : 'Konfirmasi Tukar Flowmeter'}
+                {swapBusy ? 'Swapping...' : 'Confirm Flowmeter Swap'}
               </Button>
             </div>
           </form>
@@ -998,10 +1031,10 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
           <div className="flex items-center justify-between gap-2">
             <div>
               <Heading as="h2" size="lg">
-                Pindah (Relokasi) Flowmeter: {relocateTarget.code}
+                Relocate Flowmeter: {relocateTarget.code}
               </Heading>
               <Text size="sm" tone="muted">
-                Posisi saat ini: <strong>{relocateTarget.storage_code}</strong> ({relocateTarget.storage_name}) &bull; Produk:{' '}
+                Current location: <strong>{relocateTarget.storage_code}</strong> ({relocateTarget.storage_name}) &bull; Product:{' '}
                 <strong>{relocateTarget.product_code}</strong> &bull; Totalizer:{' '}
                 {formatMeter(relocateTarget.current_reading)} {relocateTarget.uom}
               </Text>
@@ -1011,30 +1044,37 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
             </Button>
           </div>
           <form onSubmit={handleRelocateSubmit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <FormField label="Storage Tujuan Baru" required>
+            <FormField label="New Target Storage" required>
               <SearchableSelect
                 options={storageOpts}
                 value={relForm.target_storage_id}
                 onChange={(val) => setRelForm((p) => ({ ...p, target_storage_id: val }))}
-                placeholder="Pilih Storage Tujuan"
+                placeholder="Select Target Storage"
               />
             </FormField>
-            <FormField label="Produk Terikat (Ubah jika Flushing)">
+            <FormField label="Assigned Product (Change if Flushed)">
               <SearchableSelect
                 options={productOpts}
                 value={relForm.target_product_id}
                 onChange={(val) => setRelForm((p) => ({ ...p, target_product_id: val }))}
-                placeholder="Tetap sama"
+                placeholder="Keep same"
               />
             </FormField>
-            <FormField label="Tanggal Efektif" required>
+            <FormField label="Effective Date" required>
               <DateInput
                 value={relForm.effective_date}
                 onChange={(e) => setRelForm((p) => ({ ...p, effective_date: e.target.value }))}
                 required
               />
             </FormField>
-            <FormField label="Angka Totalizer Saat Dipasang">
+            <FormField label="Effective Time" required>
+              <TimeInput
+                value={relForm.effective_time}
+                onChange={(e) => setRelForm((p) => ({ ...p, effective_time: e.target.value }))}
+                required
+              />
+            </FormField>
+            <FormField label="Totalizer Reading on Install">
               <NumberInput
                 value={relForm.new_reading}
                 onChange={(str) => setRelForm((p) => ({ ...p, new_reading: str }))}
@@ -1044,11 +1084,11 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
               />
             </FormField>
             <div className="md:col-span-2 lg:col-span-4">
-              <FormField label="Alasan Pemindahan di Lapangan" required>
+              <FormField label="Field Relocation Reason" required>
                 <TextInput
                   value={relForm.reason}
                   onChange={(e) => setRelForm((p) => ({ ...p, reason: e.target.value }))}
-                  placeholder="Contoh: Dipasang ke LT-01 menggantikan nozzle bocor..."
+                  placeholder="Example: Installed on LT-01 to replace leaking nozzle..."
                   required
                 />
               </FormField>
@@ -1060,10 +1100,10 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
             )}
             <div className="md:col-span-2 lg:col-span-4 flex justify-end gap-2">
               <Button type="button" variant="white" onClick={() => setRelocateTarget(null)}>
-                Batal
+                Cancel
               </Button>
               <Button type="submit" variant="primary" disabled={relBusy}>
-                {relBusy ? 'Memindahkan...' : 'Simpan Relokasi Flowmeter'}
+                {relBusy ? 'Relocating...' : 'Save Flowmeter Relocation'}
               </Button>
             </div>
           </form>
@@ -1076,10 +1116,10 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
           <div className="flex items-center justify-between gap-2">
             <div>
               <Heading as="h2" size="lg">
-                Kalibrasi / Reset Flowmeter: {calTarget.code}
+                Calibrate / Reset Flowmeter: {calTarget.code}
               </Heading>
               <Text size="sm" tone="muted">
-                {calTarget.storage_code} &bull; {calTarget.product_name} &bull; Reading saat ini:{' '}
+                {calTarget.storage_code} &bull; {calTarget.product_name} &bull; Current reading:{' '}
                 {formatMeter(calTarget.current_reading)} {calTarget.uom}
               </Text>
             </div>
@@ -1087,8 +1127,8 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
               <Icon as={X} size="sm" />
             </Button>
           </div>
-          <form onSubmit={handleCalibrateSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <FormField label="Angka Totalizer Baru" required>
+          <form onSubmit={handleCalibrateSubmit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <FormField label="New Totalizer Reading" required>
               <NumberInput
                 value={calForm.new_reading}
                 onChange={(str) => setCalForm((p) => ({ ...p, new_reading: str }))}
@@ -1097,14 +1137,21 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
                 suffix={calTarget.uom}
               />
             </FormField>
-            <FormField label="Tanggal Kalibrasi" required>
+            <FormField label="Calibration Date" required>
               <DateInput
                 value={calForm.calibration_date}
                 onChange={(e) => setCalForm((p) => ({ ...p, calibration_date: e.target.value }))}
                 required
               />
             </FormField>
-            <FormField label="Catatan Kalibrasi" required>
+            <FormField label="Calibration Time" required>
+              <TimeInput
+                value={calForm.calibration_time}
+                onChange={(e) => setCalForm((p) => ({ ...p, calibration_time: e.target.value }))}
+                required
+              />
+            </FormField>
+            <FormField label="Calibration Notes" required>
               <TextInput
                 value={calForm.notes}
                 onChange={(e) => setCalForm((p) => ({ ...p, notes: e.target.value }))}
@@ -1112,16 +1159,16 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
               />
             </FormField>
             {calError && (
-              <div className="md:col-span-3 bg-danger-soft text-danger px-3.5 py-2.5 text-[12px] font-bold">
+              <div className="md:col-span-2 lg:col-span-4 bg-danger-soft text-danger px-3.5 py-2.5 text-[12px] font-bold">
                 {calError}
               </div>
             )}
-            <div className="md:col-span-3 flex justify-end gap-2">
+            <div className="md:col-span-2 lg:col-span-4 flex justify-end gap-2">
               <Button type="button" variant="white" onClick={() => setCalTarget(null)}>
-                Batal
+                Cancel
               </Button>
               <Button type="submit" variant="primary" disabled={calBusy}>
-                {calBusy ? 'Menyimpan...' : 'Simpan Kalibrasi'}
+                {calBusy ? 'Saving...' : 'Save Calibration'}
               </Button>
             </div>
           </form>
@@ -1131,11 +1178,11 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
       {/* Active Tab Table */}
       {subTab === 'stocks' && (
         <DataTable
-          title={`Saldo Stok Oil & Grease per Storage (${stocksQ.total})`}
+          title={`Oil & Grease Stock Balances by Storage (${stocksQ.total})`}
           columns={stockColumns}
           data={stocksQ.items}
           loading={stocksQ.loading}
-          emptyText="Belum ada saldo stok tercatat."
+          emptyText="No stock balances recorded yet."
           footer={
             <Pagination
               page={stocksQ.page}
@@ -1151,11 +1198,11 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
       {subTab === 'flowmeters' && (
         <>
           <DataTable
-            title={`Daftar Flowmeter / Nozzle Aktif (${flowmetersQ.total})`}
+            title={`Active Flowmeters / Nozzles (${flowmetersQ.total})`}
             columns={fmColumns}
             data={flowmetersQ.items}
             loading={flowmetersQ.loading}
-            emptyText="Belum ada flowmeter terdaftar."
+            emptyText="No flowmeters registered yet."
             footer={
               <Pagination
                 page={flowmetersQ.page}
@@ -1168,11 +1215,11 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
           />
 
           <DataTable
-            title={`Riwayat Pertukaran, Relokasi & Kalibrasi Flowmeter (${fmHistoryQ.total})`}
+            title={`Flowmeter Swap, Relocation & Calibration History (${fmHistoryQ.total})`}
             columns={fmHistoryColumns}
             data={fmHistoryQ.items}
             loading={fmHistoryQ.loading}
-            emptyText="Belum ada riwayat perpindahan, pertukaran, atau kalibrasi flowmeter."
+            emptyText="No flowmeter relocation, swap, or calibration history yet."
             footer={
               <Pagination
                 page={fmHistoryQ.page}
@@ -1188,11 +1235,11 @@ export function InventoryPage({ initialSearch = '', searchNonce = 0, initialSubT
 
       {subTab === 'ledger' && (
         <DataTable
-          title={`Kartu Stok / Immutable Stock Ledger (${movementsQ.total})`}
+          title={`Immutable Stock Ledger (${movementsQ.total})`}
           columns={mvColumns}
           data={movementsQ.items}
           loading={movementsQ.loading}
-          emptyText="Belum ada mutasi stok."
+          emptyText="No stock movements recorded yet."
           footer={
             <Pagination
               page={movementsQ.page}

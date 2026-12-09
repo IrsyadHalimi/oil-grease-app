@@ -2,7 +2,7 @@
 
 Full-stack web application untuk manajemen **Oil & Grease** standar operasional tambang dengan tech stack, arsitektur kode, dan template UI yang sama persis dengan `leave-app`:
 - **Backend**: Python **FastAPI** + SQLAlchemy 2.0 + **PostgreSQL** + Alembic + JWT Auth (Access + Refresh Token rotation) + Dynamic RBAC (Zero Hardcoding).
-- **Frontend**: **React + Vite + Tailwind CSS v4** dengan **Clarity Grid Atomic Design** (Arial 4 ukuran, `border: 0`, `border-radius: 0`, shadow-only elevation, ikon tunggal `lucide-react`, `NumberInput` text-mode auto-`0`, `DateInput` 1 ikon klik penuh).
+- **Frontend**: **React + Vite + Tailwind CSS v4** dengan **Clarity Grid Atomic Design** (DM Sans 4 ukuran, `border: 0`, `border-radius: 0`, shadow-only elevation, ikon tunggal `lucide-react`, `NumberInput` text-mode auto-`0`, `DateInput` 1 ikon klik penuh).
 
 ## Cakupan Fitur Standar Tambang
 - **Dynamic RBAC & Role Operasional**:

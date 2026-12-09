@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, time
 from decimal import Decimal
 import uuid
 from pydantic import BaseModel, Field
@@ -13,6 +13,7 @@ class VoidRequest(BaseModel):
 # ---------- Warehouse Receiving (GR) ----------
 class GoodsReceiptCreate(BaseModel):
     receipt_date: date
+    receipt_time: time | None = None
     shift: str = Field(default="SHIFT_1", pattern="^(SHIFT_1|SHIFT_2)$")
     storage_id: uuid.UUID
     supplier_id: uuid.UUID
@@ -34,6 +35,7 @@ class GoodsReceiptOut(BaseSchema):
     id: uuid.UUID
     receipt_number: str
     receipt_date: date
+    receipt_time: time
     shift: str
     storage_id: uuid.UUID
     storage_code: str | None = None
@@ -63,6 +65,7 @@ class GoodsReceiptOut(BaseSchema):
 # ---------- Flowmeter Lube Issue ----------
 class LubeIssueCreate(BaseModel):
     issue_date: date
+    issue_time: time | None = None
     shift: str = Field(default="SHIFT_1", pattern="^(SHIFT_1|SHIFT_2)$")
     storage_id: uuid.UUID
     flowmeter_id: uuid.UUID
@@ -88,6 +91,7 @@ class LubeIssueOut(BaseSchema):
     id: uuid.UUID
     issue_number: str
     issue_date: date
+    issue_time: time
     shift: str
     storage_id: uuid.UUID
     storage_code: str | None = None
@@ -127,6 +131,7 @@ class LubeIssueOut(BaseSchema):
 # ---------- Flowmeter Inter-Storage Transfer ----------
 class StorageTransferCreate(BaseModel):
     transfer_date: date
+    transfer_time: time | None = None
     shift: str = Field(default="SHIFT_1", pattern="^(SHIFT_1|SHIFT_2)$")
     source_storage_id: uuid.UUID
     destination_storage_id: uuid.UUID
@@ -141,6 +146,7 @@ class StorageTransferOut(BaseSchema):
     id: uuid.UUID
     transfer_number: str
     transfer_date: date
+    transfer_time: time
     shift: str
     source_storage_id: uuid.UUID
     source_storage_code: str | None = None
@@ -192,6 +198,7 @@ class StorageStockOut(BaseSchema):
 
 class StockAdjustmentCreate(BaseModel):
     adjustment_date: date
+    adjustment_time: time | None = None
     storage_id: uuid.UUID
     product_id: uuid.UUID
     actual_quantity: Decimal = Field(..., ge=0)
@@ -201,6 +208,7 @@ class StockAdjustmentCreate(BaseModel):
 class StockMovementOut(BaseSchema):
     id: uuid.UUID
     movement_date: date
+    movement_time: time
     storage_id: uuid.UUID
     storage_code: str | None = None
     storage_name: str | None = None

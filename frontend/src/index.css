@@ -4,13 +4,13 @@
  * CLARITY GRID — DESIGN TOKENS (Single Source of Truth)
  * Easy to customize: change colors, shadows, or typography tokens right here.
  * Strict rules:
- *  - Font: Arial only
+ *  - Font: DM Sans (Variable with optical sizing)
  *  - Scale: 4 sizes only (32px / 20px / 14px / 12px)
  *  - Border: None (shadow-only elevation)
  *  - Radius: 0px everywhere (sharp 90-degree symmetry)
  * ============================================================================ */
 @theme {
-  --font-sans: Arial, Helvetica, sans-serif;
+  --font-sans: 'DM Sans Variable', 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
   /* Colors — Dominant White + Sky Blue + Subtle Blue */
   --color-canvas: #F4F8FC;
@@ -61,7 +61,7 @@
     border: 0;
     border-radius: 0;
     box-sizing: border-box;
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--font-sans);
   }
 
   html,
@@ -70,10 +70,13 @@
     padding: 0;
     background-color: var(--color-canvas);
     color: var(--color-ink);
+    font-family: var(--font-sans);
     font-size: 14px;
-    line-height: 1.5;
+    line-height: 1.55;
+    font-optical-sizing: auto;
     overflow-x: clip;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   button,
@@ -86,10 +89,13 @@
     outline: none;
   }
 
-  /* Hide native date picker icon so only our single Lucide Calendar icon renders */
+  /* Hide native date/time picker icons so only our single Lucide icon renders */
   input[type="date"]::-webkit-calendar-picker-indicator,
   input[type="date"]::-webkit-inner-spin-button,
-  input[type="date"]::-webkit-clear-button {
+  input[type="date"]::-webkit-clear-button,
+  input[type="time"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-inner-spin-button,
+  input[type="time"]::-webkit-clear-button {
     display: none;
     -webkit-appearance: none;
     appearance: none;

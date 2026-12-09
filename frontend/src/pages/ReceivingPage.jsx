@@ -12,6 +12,7 @@ import {
   Text,
   TextInput,
   Textarea,
+  TimeInput,
 } from '../components/atoms';
 import { FormField, Pagination, SearchInput, SearchableSelect } from '../components/molecules';
 import { DataTable } from '../components/organisms';
@@ -25,7 +26,9 @@ import {
   STORAGE_TYPE_LABELS,
   formatCurrency,
   formatQty,
+  formatTime,
   getStatusBadgeVariant,
+  nowTimeISO,
   todayISO,
 } from '../utils/format';
 
@@ -82,6 +85,7 @@ export function ReceivingPage({ initialSearch = '', searchNonce = 0 }) {
   // Form State
   const [form, setForm] = useState({
     receipt_date: todayISO(),
+    receipt_time: nowTimeISO(),
     shift: 'SHIFT_1',
     storage_id: '',
     supplier_id: '',
@@ -127,6 +131,7 @@ export function ReceivingPage({ initialSearch = '', searchNonce = 0 }) {
         method: 'POST',
         body: {
           receipt_date: form.receipt_date,
+          receipt_time: form.receipt_time || nowTimeISO(),
           shift: form.shift,
           storage_id: form.storage_id,
           supplier_id: form.supplier_id,
@@ -144,6 +149,7 @@ export function ReceivingPage({ initialSearch = '', searchNonce = 0 }) {
       setShowForm(false);
       setForm((p) => ({
         ...p,
+        receipt_time: nowTimeISO(),
         po_number: '',
         do_number: '',
         batch_number: '',
@@ -197,12 +203,12 @@ export function ReceivingPage({ initialSearch = '', searchNonce = 0 }) {
   const columns = [
     {
       key: 'receipt_number',
-      label: 'GR Number / Date',
+      label: 'GR Number / Date & Time',
       render: (_, r) => (
         <div>
           <div className="font-bold text-ink">{r.receipt_number}</div>
           <div className="text-[12px] text-ink-muted">
-            {r.receipt_date} &bull; {r.shift}
+            {r.receipt_date} {formatTime(r.receipt_time)} &bull; {r.shift}
           </div>
         </div>
       ),
@@ -344,6 +350,14 @@ export function ReceivingPage({ initialSearch = '', searchNonce = 0 }) {
               <DateInput
                 value={form.receipt_date}
                 onChange={(e) => setForm((p) => ({ ...p, receipt_date: e.target.value }))}
+                required
+              />
+            </FormField>
+
+            <FormField label="Receipt Time" required>
+              <TimeInput
+                value={form.receipt_time}
+                onChange={(e) => setForm((p) => ({ ...p, receipt_time: e.target.value }))}
                 required
               />
             </FormField>

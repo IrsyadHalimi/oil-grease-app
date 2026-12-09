@@ -77,9 +77,9 @@ export function AdminSidebar({
               <Text
                 as="div"
                 size="sm"
-                weight="bold"
+                weight="semibold"
                 tone="muted"
-                className="uppercase tracking-[0.4px] px-3 mb-2"
+                className="uppercase tracking-[0.05em] px-3 mb-2"
               >
                 {group.title}
               </Text>
@@ -223,7 +223,7 @@ export function DataTable({
               {columns.map((col) => (
                 <th
                   key={col.key}
-                  className="text-left text-[12px] font-bold uppercase tracking-[0.4px] text-ink-muted px-3.5 py-1.5 whitespace-nowrap"
+                  className="text-left text-[12px] font-semibold uppercase tracking-[0.05em] text-ink-muted px-3.5 py-1.5 whitespace-nowrap"
                 >
                   {col.label}
                 </th>

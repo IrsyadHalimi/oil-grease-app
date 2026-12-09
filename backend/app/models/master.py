@@ -1,8 +1,8 @@
-from datetime import date
+from datetime import date, time
 from decimal import Decimal
 import uuid
 
-from sqlalchemy import Boolean, Date, ForeignKey, Numeric, String, Uuid
+from sqlalchemy import Boolean, Date, ForeignKey, Numeric, String, Time, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -100,6 +100,7 @@ class FlowmeterHistory(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # RELOCATE | SWAP | CALIBRATE | PRODUCT_CHANGE
     event_type: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
     event_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    event_time: Mapped[time] = mapped_column(Time, default=time(8, 0), nullable=False)
 
     from_storage_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("storages.id", ondelete="RESTRICT"), nullable=False

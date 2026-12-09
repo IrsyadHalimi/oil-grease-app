@@ -12,6 +12,7 @@ import {
   Text,
   TextInput,
   Textarea,
+  TimeInput,
 } from '../components/atoms';
 import { FormField, Pagination, SearchInput, SearchableSelect } from '../components/molecules';
 import { DataTable } from '../components/organisms';
@@ -24,7 +25,9 @@ import {
   STORAGE_TYPE_LABELS,
   formatMeter,
   formatQty,
+  formatTime,
   getStatusBadgeVariant,
+  nowTimeISO,
   todayISO,
 } from '../utils/format';
 
@@ -82,6 +85,7 @@ export function TransfersPage({ initialSearch = '', searchNonce = 0, onOpenFlowm
 
   const [form, setForm] = useState({
     transfer_date: todayISO(),
+    transfer_time: nowTimeISO(),
     shift: 'SHIFT_1',
     source_storage_id: '',
     destination_storage_id: '',
@@ -152,6 +156,7 @@ export function TransfersPage({ initialSearch = '', searchNonce = 0, onOpenFlowm
         method: 'POST',
         body: {
           transfer_date: form.transfer_date,
+          transfer_time: form.transfer_time || nowTimeISO(),
           shift: form.shift,
           source_storage_id: form.source_storage_id,
           destination_storage_id: form.destination_storage_id,
@@ -164,6 +169,7 @@ export function TransfersPage({ initialSearch = '', searchNonce = 0, onOpenFlowm
       });
       setForm((p) => ({
         ...p,
+        transfer_time: nowTimeISO(),
         flowmeter_start: String(endNum),
         flowmeter_end: String(endNum),
         received_by_name: '',
@@ -213,12 +219,12 @@ export function TransfersPage({ initialSearch = '', searchNonce = 0, onOpenFlowm
   const columns = [
     {
       key: 'transfer_number',
-      label: 'Transfer No. / Date',
+      label: 'Transfer No. / Date & Time',
       render: (_, r) => (
         <div>
           <div className="font-bold text-ink">{r.transfer_number}</div>
           <div className="text-[12px] text-ink-muted">
-            {r.transfer_date} &bull; {r.shift}
+            {r.transfer_date} {formatTime(r.transfer_time)} &bull; {r.shift}
           </div>
         </div>
       ),
@@ -369,6 +375,14 @@ export function TransfersPage({ initialSearch = '', searchNonce = 0, onOpenFlowm
               <DateInput
                 value={form.transfer_date}
                 onChange={(e) => setForm((p) => ({ ...p, transfer_date: e.target.value }))}
+                required
+              />
+            </FormField>
+
+            <FormField label="Transfer Time" required>
+              <TimeInput
+                value={form.transfer_time}
+                onChange={(e) => setForm((p) => ({ ...p, transfer_time: e.target.value }))}
                 required
               />
             </FormField>

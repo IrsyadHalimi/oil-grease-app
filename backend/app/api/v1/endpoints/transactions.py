@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime, time
 from decimal import Decimal
 import uuid
 
@@ -51,6 +51,10 @@ from app.services.pagination import paginate_select
 router = APIRouter(tags=["Operations & Inventory"])
 
 
+def _now_time() -> time:
+    return datetime.now().time().replace(second=0, microsecond=0)
+
+
 # ==================== SERIALIZERS ====================
 def _serialize_gr(db: Session, gr: GoodsReceipt) -> GoodsReceiptOut:
     st = db.get(Storage, gr.storage_id)
@@ -61,6 +65,7 @@ def _serialize_gr(db: Session, gr: GoodsReceipt) -> GoodsReceiptOut:
         id=gr.id,
         receipt_number=gr.receipt_number,
         receipt_date=gr.receipt_date,
+        receipt_time=gr.receipt_time,
         shift=gr.shift,
         storage_id=gr.storage_id,
         storage_code=st.code if st else None,
@@ -98,6 +103,7 @@ def _serialize_issue(db: Session, iss: LubeIssue) -> LubeIssueOut:
         id=iss.id,
         issue_number=iss.issue_number,
         issue_date=iss.issue_date,
+        issue_time=iss.issue_time,
         shift=iss.shift,
         storage_id=iss.storage_id,
         storage_code=st.code if st else None,
@@ -145,6 +151,7 @@ def _serialize_transfer(db: Session, trf: StorageTransfer) -> StorageTransferOut
         id=trf.id,
         transfer_number=trf.transfer_number,
         transfer_date=trf.transfer_date,
+        transfer_time=trf.transfer_time,
         shift=trf.shift,
         source_storage_id=trf.source_storage_id,
         source_storage_code=src.code if src else None,
@@ -210,6 +217,7 @@ def _serialize_movement(db: Session, mv: StockMovement) -> StockMovementOut:
     return StockMovementOut(
         id=mv.id,
         movement_date=mv.movement_date,
+        movement_time=mv.movement_time,
         storage_id=mv.storage_id,
         storage_code=storage.code if storage else None,
         storage_name=storage.name if storage else None,
@@ -247,7 +255,11 @@ def list_goods_receipts(
     _: User = Depends(require_permission("receiving:view")),
     db: Session = Depends(get_db),
 ):
-    stmt = select(GoodsReceipt).order_by(GoodsReceipt.receipt_date.desc(), GoodsReceipt.created_at.desc())
+    stmt = select(GoodsReceipt).order_by(
+        GoodsReceipt.receipt_date.desc(),
+        GoodsReceipt.receipt_time.desc(),
+        GoodsReceipt.created_at.desc(),
+    )
     if search:
         like = f"%{search.strip()}%"
         stmt = stmt.where(
@@ -296,9 +308,11 @@ def create_goods_receipt(
     total_cost = qty * Decimal(unit_price)
 
     gr_num = next_gr_number(db, payload.receipt_date)
+    tx_time = payload.receipt_time or _now_time()
     gr = GoodsReceipt(
         receipt_number=gr_num,
         receipt_date=payload.receipt_date,
+        receipt_time=tx_time,
         shift=payload.shift,
         storage_id=payload.storage_id,
         supplier_id=payload.supplier_id,
@@ -321,6 +335,7 @@ def create_goods_receipt(
     apply_stock_delta(
         db,
         movement_date=payload.receipt_date,
+        movement_time=tx_time,
         storage_id=payload.storage_id,
         product_id=payload.product_id,
         quantity_delta=qty,
@@ -387,7 +402,11 @@ def list_lube_issues(
     _: User = Depends(require_permission("issue:view")),
     db: Session = Depends(get_db),
 ):
-    stmt = select(LubeIssue).order_by(LubeIssue.issue_date.desc(), LubeIssue.created_at.desc())
+    stmt = select(LubeIssue).order_by(
+        LubeIssue.issue_date.desc(),
+        LubeIssue.issue_time.desc(),
+        LubeIssue.created_at.desc(),
+    )
     if search:
         like = f"%{search.strip()}%"
         eq_ids = select(Equipment.id).where(Equipment.unit_code.ilike(like))
@@ -442,12 +461,14 @@ def create_lube_issue(
     )
 
     issue_num = next_issue_number(db, payload.issue_date)
+    tx_time = payload.issue_time or _now_time()
     unit_price = Decimal(product.unit_price)
     total_cost = quantity * unit_price
 
     issue = LubeIssue(
         issue_number=issue_num,
         issue_date=payload.issue_date,
+        issue_time=tx_time,
         shift=payload.shift,
         storage_id=payload.storage_id,
         flowmeter_id=flowmeter.id,
@@ -476,6 +497,7 @@ def create_lube_issue(
     apply_stock_delta(
         db,
         movement_date=payload.issue_date,
+        movement_time=tx_time,
         storage_id=payload.storage_id,
         product_id=product.id,
         quantity_delta=-quantity,
@@ -558,7 +580,9 @@ def list_storage_transfers(
     db: Session = Depends(get_db),
 ):
     stmt = select(StorageTransfer).order_by(
-        StorageTransfer.transfer_date.desc(), StorageTransfer.created_at.desc()
+        StorageTransfer.transfer_date.desc(),
+        StorageTransfer.transfer_time.desc(),
+        StorageTransfer.created_at.desc(),
     )
     if search:
         like = f"%{search.strip()}%"
@@ -614,9 +638,11 @@ def create_storage_transfer(
     )
 
     trf_num = next_transfer_number(db, payload.transfer_date)
+    tx_time = payload.transfer_time or _now_time()
     trf = StorageTransfer(
         transfer_number=trf_num,
         transfer_date=payload.transfer_date,
+        transfer_time=tx_time,
         shift=payload.shift,
         source_storage_id=payload.source_storage_id,
         destination_storage_id=payload.destination_storage_id,
@@ -642,6 +668,7 @@ def create_storage_transfer(
     apply_stock_delta(
         db,
         movement_date=payload.transfer_date,
+        movement_time=tx_time,
         storage_id=payload.source_storage_id,
         product_id=product.id,
         quantity_delta=-quantity,
@@ -660,6 +687,7 @@ def create_storage_transfer(
     apply_stock_delta(
         db,
         movement_date=payload.transfer_date,
+        movement_time=tx_time,
         storage_id=payload.destination_storage_id,
         product_id=product.id,
         quantity_delta=quantity,
@@ -796,9 +824,11 @@ def adjust_stock(
     adj_num = next_document_number(
         db, StockMovement, StockMovement.reference_number, "ADJ", payload.adjustment_date
     )
+    adj_time = payload.adjustment_time or _now_time()
     updated = apply_stock_delta(
         db,
         movement_date=payload.adjustment_date,
+        movement_time=adj_time,
         storage_id=payload.storage_id,
         product_id=payload.product_id,
         quantity_delta=delta,
@@ -827,7 +857,9 @@ def list_stock_movements(
     db: Session = Depends(get_db),
 ):
     stmt = select(StockMovement).order_by(
-        StockMovement.movement_date.desc(), StockMovement.created_at.desc()
+        StockMovement.movement_date.desc(),
+        StockMovement.movement_time.desc(),
+        StockMovement.created_at.desc(),
     )
     if storage_id:
         stmt = stmt.where(StockMovement.storage_id == storage_id)

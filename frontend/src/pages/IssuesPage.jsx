@@ -12,6 +12,7 @@ import {
   Text,
   TextInput,
   Textarea,
+  TimeInput,
 } from '../components/atoms';
 import { FormField, Pagination, SearchInput, SearchableSelect } from '../components/molecules';
 import { DataTable } from '../components/organisms';
@@ -27,7 +28,9 @@ import {
   formatCurrency,
   formatMeter,
   formatQty,
+  formatTime,
   getStatusBadgeVariant,
+  nowTimeISO,
   todayISO,
 } from '../utils/format';
 
@@ -91,6 +94,7 @@ export function IssuesPage({ initialSearch = '', searchNonce = 0, onOpenFlowmete
   // Form State (Auto-select assigned storage of Operator Lube!)
   const [form, setForm] = useState({
     issue_date: todayISO(),
+    issue_time: nowTimeISO(),
     shift: 'SHIFT_1',
     storage_id: user?.assigned_storage_id || '',
     flowmeter_id: '',
@@ -193,6 +197,7 @@ export function IssuesPage({ initialSearch = '', searchNonce = 0, onOpenFlowmete
         method: 'POST',
         body: {
           issue_date: form.issue_date,
+          issue_time: form.issue_time || nowTimeISO(),
           shift: form.shift,
           storage_id: form.storage_id,
           flowmeter_id: form.flowmeter_id,
@@ -211,6 +216,7 @@ export function IssuesPage({ initialSearch = '', searchNonce = 0, onOpenFlowmete
       // Advance form flowmeter_start immediately to new reading & reload refs
       setForm((p) => ({
         ...p,
+        issue_time: nowTimeISO(),
         flowmeter_start: String(endNum),
         flowmeter_end: String(endNum),
         work_order_number: '',
@@ -265,12 +271,12 @@ export function IssuesPage({ initialSearch = '', searchNonce = 0, onOpenFlowmete
   const columns = [
     {
       key: 'issue_number',
-      label: 'Issue No. / Date',
+      label: 'Issue No. / Date & Time',
       render: (_, r) => (
         <div>
           <div className="font-bold text-ink">{r.issue_number}</div>
           <div className="text-[12px] text-ink-muted">
-            {r.issue_date} &bull; {r.shift}
+            {r.issue_date} {formatTime(r.issue_time)} &bull; {r.shift}
           </div>
         </div>
       ),
@@ -444,6 +450,14 @@ export function IssuesPage({ initialSearch = '', searchNonce = 0, onOpenFlowmete
               <DateInput
                 value={form.issue_date}
                 onChange={(e) => setForm((p) => ({ ...p, issue_date: e.target.value }))}
+                required
+              />
+            </FormField>
+
+            <FormField label="Issue Time" required>
+              <TimeInput
+                value={form.issue_time}
+                onChange={(e) => setForm((p) => ({ ...p, issue_time: e.target.value }))}
                 required
               />
             </FormField>

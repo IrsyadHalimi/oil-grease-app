@@ -3,7 +3,7 @@ import { ArrowLeftRight, Droplets, Gauge, PackagePlus } from 'lucide-react';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useDebounce } from '../../hooks/useDebounce';
-import { formatQty, getStatusBadgeVariant } from '../../utils/format';
+import { formatQty, formatTime, getStatusBadgeVariant } from '../../utils/format';
 import { Badge, Icon, Skeleton, Text } from '../atoms';
 import { SearchInput } from './SearchInput';
 
@@ -140,7 +140,7 @@ export function GlobalSearch({ onSelectResult, className }) {
                           {i.issue_number} — {i.equipment_code} ({i.compartment})
                         </Text>
                         <Text as="div" size="sm" tone="muted">
-                          {i.product_code} &bull; {formatQty(i.quantity, i.uom)}
+                          {i.issue_date} {formatTime(i.issue_time)} &bull; {i.product_code} &bull; {formatQty(i.quantity, i.uom)}
                         </Text>
                       </div>
                       <Badge variant={getStatusBadgeVariant(i.status)}>{i.status}</Badge>
@@ -167,7 +167,7 @@ export function GlobalSearch({ onSelectResult, className }) {
                           {t.transfer_number} &bull; {t.source_storage_code} -&gt; {t.destination_storage_code}
                         </Text>
                         <Text as="div" size="sm" tone="muted">
-                          {t.product_code} &bull; {formatQty(t.quantity, t.uom)}
+                          {t.transfer_date} {formatTime(t.transfer_time)} &bull; {t.product_code} &bull; {formatQty(t.quantity, t.uom)}
                         </Text>
                       </div>
                       <Badge variant={getStatusBadgeVariant(t.status)}>{t.status}</Badge>
@@ -194,7 +194,7 @@ export function GlobalSearch({ onSelectResult, className }) {
                           {g.receipt_number} &bull; PO {g.po_number}
                         </Text>
                         <Text as="div" size="sm" tone="muted">
-                          {g.product_code} &bull; {formatQty(g.quantity, g.uom)}
+                          {g.receipt_date} {formatTime(g.receipt_time)} &bull; {g.product_code} &bull; {formatQty(g.quantity, g.uom)}
                         </Text>
                       </div>
                       <Badge variant={getStatusBadgeVariant(g.status)}>{g.status}</Badge>

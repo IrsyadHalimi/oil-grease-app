@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, time
 from decimal import Decimal
 import uuid
 from pydantic import BaseModel, Field
@@ -167,6 +167,7 @@ class FlowmeterUpdate(BaseModel):
 class FlowmeterCalibrateRequest(BaseModel):
     new_reading: Decimal = Field(..., ge=0)
     calibration_date: date
+    calibration_time: time | None = None
     notes: str = Field(..., min_length=3, max_length=255)
 
 
@@ -174,6 +175,7 @@ class FlowmeterRelocateRequest(BaseModel):
     target_storage_id: uuid.UUID
     target_product_id: uuid.UUID | None = None
     effective_date: date
+    effective_time: time | None = None
     new_reading: Decimal | None = Field(default=None, ge=0)
     reason: str = Field(..., min_length=3, max_length=255)
 
@@ -183,6 +185,7 @@ class FlowmeterSwapRequest(BaseModel):
     flowmeter_b_id: uuid.UUID
     swap_products: bool = False
     effective_date: date
+    effective_time: time | None = None
     reading_a: Decimal | None = Field(default=None, ge=0)
     reading_b: Decimal | None = Field(default=None, ge=0)
     reason: str = Field(..., min_length=3, max_length=255)
@@ -203,6 +206,7 @@ class FlowmeterHistoryOut(BaseSchema):
     counterpart_flowmeter_code: str | None = None
     event_type: str
     event_date: date
+    event_time: time
     from_storage_id: uuid.UUID
     from_storage_code: str | None = None
     from_storage_name: str | None = None

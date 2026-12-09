@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime, time
 from decimal import Decimal
 import uuid
 
@@ -67,6 +67,7 @@ def apply_stock_delta(
     db: Session,
     *,
     movement_date: date,
+    movement_time: time | None = None,
     storage_id: uuid.UUID,
     product_id: uuid.UUID,
     quantity_delta: Decimal,
@@ -99,9 +100,11 @@ def apply_stock_delta(
         )
 
     stock.quantity = balance_after
+    resolved_time = movement_time or datetime.now().time().replace(second=0, microsecond=0)
     db.add(
         StockMovement(
             movement_date=movement_date,
+            movement_time=resolved_time,
             storage_id=storage_id,
             product_id=product_id,
             flowmeter_id=flowmeter_id,

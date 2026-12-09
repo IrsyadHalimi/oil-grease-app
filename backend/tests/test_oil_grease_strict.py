@@ -144,6 +144,7 @@ def test_warehouse_receiving_and_void_reversal(client: TestClient):
         headers=wh_hdr,
         json={
             "receipt_date": date.today().isoformat(),
+            "receipt_time": "09:45",
             "shift": "SHIFT_1",
             "storage_id": wh_main["id"],
             "supplier_id": supplier["id"],
@@ -154,12 +155,13 @@ def test_warehouse_receiving_and_void_reversal(client: TestClient):
             "package_count": 2,
             "quantity": 418,
             "batch_number": "BCH-TEST-01",
-            "notes": "Test penerimaan 2 drum",
+            "notes": "Test receiving 2 drums",
         },
     )
     assert gr_res.status_code == 201, gr_res.text
     gr = gr_res.json()
     assert gr["receipt_number"].startswith("GR-")
+    assert gr["receipt_time"].startswith("09:45")
     assert _get_stock() == pytest.approx(before + 418.0)
 
     # Void GR reverses stock cleanly
@@ -257,6 +259,7 @@ def test_flowmeter_lube_issue_rules_and_void(client: TestClient):
         headers=op_hdr,
         json={
             "issue_date": date.today().isoformat(),
+            "issue_time": "14:25",
             "shift": "SHIFT_2",
             "storage_id": fm["storage_id"],
             "flowmeter_id": fm["id"],
@@ -267,7 +270,7 @@ def test_flowmeter_lube_issue_rules_and_void(client: TestClient):
             "unit_hm": new_hm,
             "flowmeter_start": start_reading,
             "flowmeter_end": start_reading + 45.5,
-            "receiver_name": "Mekanik Uji",
+            "receiver_name": "Test Mechanic",
             "notes": "Top up shift 2",
         },
     )
@@ -275,6 +278,7 @@ def test_flowmeter_lube_issue_rules_and_void(client: TestClient):
     iss = ok_res.json()
     assert float(iss["quantity"]) == pytest.approx(45.5)
     assert float(iss["meter_gap"]) == pytest.approx(0.0)
+    assert iss["issue_time"].startswith("14:25")
 
     # Verify flowmeter totalizer advanced & stock decreased & equipment HM updated
     fm_after = next(

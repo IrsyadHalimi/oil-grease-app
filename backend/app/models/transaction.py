@@ -1,8 +1,8 @@
-from datetime import date
+from datetime import date, time
 from decimal import Decimal
 import uuid
 
-from sqlalchemy import Date, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import Date, ForeignKey, Integer, Numeric, String, Text, Time, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -25,11 +25,12 @@ class StorageStock(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
 
 class GoodsReceipt(UUIDPrimaryKeyMixin, TimestampMixin, Base):
-    """Warehouse Receiving (Penerimaan Oil & Grease dari Supplier/PO)."""
+    """Warehouse Receiving (Incoming Oil & Grease from Supplier/PO)."""
     __tablename__ = "goods_receipts"
 
     receipt_number: Mapped[str] = mapped_column(String(40), unique=True, nullable=False, index=True)
     receipt_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    receipt_time: Mapped[time] = mapped_column(Time, default=time(8, 0), nullable=False)
     # SHIFT_1 | SHIFT_2
     shift: Mapped[str] = mapped_column(String(20), default="SHIFT_1", nullable=False)
 
@@ -71,6 +72,7 @@ class LubeIssue(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     issue_number: Mapped[str] = mapped_column(String(40), unique=True, nullable=False, index=True)
     issue_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    issue_time: Mapped[time] = mapped_column(Time, default=time(8, 0), nullable=False)
     shift: Mapped[str] = mapped_column(String(20), default="SHIFT_1", nullable=False)
 
     storage_id: Mapped[uuid.UUID] = mapped_column(
@@ -124,6 +126,7 @@ class StorageTransfer(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     transfer_number: Mapped[str] = mapped_column(String(40), unique=True, nullable=False, index=True)
     transfer_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    transfer_time: Mapped[time] = mapped_column(Time, default=time(8, 0), nullable=False)
     shift: Mapped[str] = mapped_column(String(20), default="SHIFT_1", nullable=False)
 
     source_storage_id: Mapped[uuid.UUID] = mapped_column(
@@ -164,6 +167,7 @@ class StockMovement(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "stock_movements"
 
     movement_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    movement_time: Mapped[time] = mapped_column(Time, default=time(8, 0), nullable=False)
     storage_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("storages.id", ondelete="RESTRICT"), nullable=False, index=True
     )

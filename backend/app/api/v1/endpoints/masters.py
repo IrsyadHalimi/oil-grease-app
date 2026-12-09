@@ -1,3 +1,4 @@
+from datetime import datetime
 from decimal import Decimal
 import uuid
 
@@ -115,6 +116,7 @@ def _serialize_flowmeter_history(db: Session, h: FlowmeterHistory) -> FlowmeterH
         counterpart_flowmeter_code=cp.code if cp else None,
         event_type=h.event_type,
         event_date=h.event_date,
+        event_time=h.event_time,
         from_storage_id=h.from_storage_id,
         from_storage_code=src_st.code if src_st else None,
         from_storage_name=src_st.name if src_st else None,
@@ -500,7 +502,9 @@ def list_flowmeter_history(
     db: Session = Depends(get_db),
 ):
     stmt = select(FlowmeterHistory).order_by(
-        FlowmeterHistory.event_date.desc(), FlowmeterHistory.created_at.desc()
+        FlowmeterHistory.event_date.desc(),
+        FlowmeterHistory.event_time.desc(),
+        FlowmeterHistory.created_at.desc(),
     )
     if flowmeter_id:
         stmt = stmt.where(FlowmeterHistory.flowmeter_id == flowmeter_id)
@@ -573,12 +577,14 @@ def swap_flowmeters(
         if pr_a:
             fm_b.uom = pr_a.uom
 
+    ev_time = payload.effective_time or datetime.now().time().replace(second=0, microsecond=0)
     db.add(
         FlowmeterHistory(
             flowmeter_id=fm_a.id,
             counterpart_flowmeter_id=fm_b.id,
             event_type="SWAP",
             event_date=payload.effective_date,
+            event_time=ev_time,
             from_storage_id=old_st_a,
             to_storage_id=fm_a.storage_id,
             from_product_id=old_pr_a,
@@ -595,6 +601,7 @@ def swap_flowmeters(
             counterpart_flowmeter_id=fm_a.id,
             event_type="SWAP",
             event_date=payload.effective_date,
+            event_time=ev_time,
             from_storage_id=old_st_b,
             to_storage_id=fm_b.storage_id,
             from_product_id=old_pr_b,
@@ -657,12 +664,14 @@ def relocate_flowmeter(
     fm.uom = target_product.uom
     fm.current_reading = new_reading
 
+    ev_time = payload.effective_time or datetime.now().time().replace(second=0, microsecond=0)
     db.add(
         FlowmeterHistory(
             flowmeter_id=fm.id,
             counterpart_flowmeter_id=None,
             event_type=event_type,
             event_date=payload.effective_date,
+            event_time=ev_time,
             from_storage_id=old_storage_id,
             to_storage_id=fm.storage_id,
             from_product_id=old_product_id,
@@ -708,12 +717,14 @@ def calibrate_flowmeter(
     old_reading = Decimal(obj.current_reading)
     obj.current_reading = payload.new_reading
     obj.last_calibrated_at = payload.calibration_date
+    cal_time = payload.calibration_time or datetime.now().time().replace(second=0, microsecond=0)
     db.add(
         FlowmeterHistory(
             flowmeter_id=obj.id,
             counterpart_flowmeter_id=None,
             event_type="CALIBRATE",
             event_date=payload.calibration_date,
+            event_time=cal_time,
             from_storage_id=obj.storage_id,
             to_storage_id=obj.storage_id,
             from_product_id=obj.product_id,

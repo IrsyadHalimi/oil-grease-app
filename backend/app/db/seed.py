@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -365,18 +365,19 @@ def seed() -> None:
 
             # 10a. Warehouse Goods Receipts into WH-MAIN
             gr_items = [
-                (today - timedelta(days=5), sup_pertamina, prods["OIL-15W40"], "PO-2026-0881", "DO-PTM-9011", "BULK_TANKER", 1, Decimal("8000.00"), "BCH-15W40-A1"),
-                (today - timedelta(days=5), sup_shell, prods["OIL-HYD46"], "PO-2026-0882", "DO-SHL-4410", "IBC_TOTE_1000L", 6, Decimal("6000.00"), "BCH-HYD46-B2"),
-                (today - timedelta(days=4), sup_shell, prods["OIL-TO4-30"], "PO-2026-0883", "DO-SHL-4422", "DRUM_209L", 12, Decimal("2508.00"), "BCH-TO430-C1"),
-                (today - timedelta(days=4), sup_shell, prods["OIL-TO4-50"], "PO-2026-0884", "DO-SHL-4423", "DRUM_209L", 8, Decimal("1672.00"), "BCH-TO450-D1"),
-                (today - timedelta(days=3), sup_pertamina, prods["GRS-EP2"], "PO-2026-0885", "DO-PTM-9045", "PAIL_18KG", 30, Decimal("540.00"), "BCH-GRSEP2-E1"),
-                (today - timedelta(days=3), sup_pertamina, prods["CLT-ELC50"], "PO-2026-0886", "DO-PTM-9046", "DRUM_209L", 6, Decimal("1254.00"), "BCH-ELC50-F1"),
+                (today - timedelta(days=5), time(8, 30), sup_pertamina, prods["OIL-15W40"], "PO-2026-0881", "DO-PTM-9011", "BULK_TANKER", 1, Decimal("8000.00"), "BCH-15W40-A1"),
+                (today - timedelta(days=5), time(10, 15), sup_shell, prods["OIL-HYD46"], "PO-2026-0882", "DO-SHL-4410", "IBC_TOTE_1000L", 6, Decimal("6000.00"), "BCH-HYD46-B2"),
+                (today - timedelta(days=4), time(9, 0), sup_shell, prods["OIL-TO4-30"], "PO-2026-0883", "DO-SHL-4422", "DRUM_209L", 12, Decimal("2508.00"), "BCH-TO430-C1"),
+                (today - timedelta(days=4), time(11, 20), sup_shell, prods["OIL-TO4-50"], "PO-2026-0884", "DO-SHL-4423", "DRUM_209L", 8, Decimal("1672.00"), "BCH-TO450-D1"),
+                (today - timedelta(days=3), time(8, 45), sup_pertamina, prods["GRS-EP2"], "PO-2026-0885", "DO-PTM-9045", "PAIL_18KG", 30, Decimal("540.00"), "BCH-GRSEP2-E1"),
+                (today - timedelta(days=3), time(13, 10), sup_pertamina, prods["CLT-ELC50"], "PO-2026-0886", "DO-PTM-9046", "DRUM_209L", 6, Decimal("1254.00"), "BCH-ELC50-F1"),
             ]
-            for rdate, sup, pr, po, do, pkg, cnt, qty, batch in gr_items:
+            for rdate, rtime, sup, pr, po, do, pkg, cnt, qty, batch in gr_items:
                 gr_num = next_gr_number(db, rdate)
                 gr = GoodsReceipt(
                     receipt_number=gr_num,
                     receipt_date=rdate,
+                    receipt_time=rtime,
                     shift="SHIFT_1",
                     storage_id=wh_main.id,
                     supplier_id=sup.id,
@@ -398,6 +399,7 @@ def seed() -> None:
                 apply_stock_delta(
                     db,
                     movement_date=rdate,
+                    movement_time=rtime,
                     storage_id=wh_main.id,
                     product_id=pr.id,
                     quantity_delta=qty,
@@ -411,22 +413,23 @@ def seed() -> None:
 
             # 10b. Inter-Storage Transfers via Flowmeter (WH-MAIN -> LB-WS01, LT-01, LT-02)
             trf_items = [
-                (today - timedelta(days=3), wh_main, lb_ws01, fms["FM-WH-15W40"], Decimal("2200.00"), wh_user, "Arif Hidayat", "Daily tank refill for Workshop Lube Bay 1"),
-                (today - timedelta(days=3), wh_main, lb_ws01, fms["FM-WH-HYD46"], Decimal("1800.00"), wh_user, "Arif Hidayat", "Hydraulic oil refill for Bay 1"),
-                (today - timedelta(days=3), wh_main, lb_ws01, fms["FM-WH-TO430"], Decimal("800.00"), wh_user, "Arif Hidayat", "Transmission oil refill for Bay 2"),
-                (today - timedelta(days=3), wh_main, lb_ws01, fms["FM-WH-GRS"], Decimal("180.00"), wh_user, "Arif Hidayat", "Grease drum refill for Bay 2"),
-                (today - timedelta(days=2), wh_main, lt_01, fms["FM-WH-15W40"], Decimal("1200.00"), op_truck, "Rizky Pratama", "Lube Truck LT-01 Shift 1 refill"),
-                (today - timedelta(days=2), wh_main, lt_01, fms["FM-WH-HYD46"], Decimal("900.00"), op_truck, "Rizky Pratama", "Hydraulic oil refill for LT-01"),
-                (today - timedelta(days=2), wh_main, lt_01, fms["FM-WH-GRS"], Decimal("110.00"), op_truck, "Rizky Pratama", "Grease EP-2 refill for LT-01 (low stock alert demo)"),
-                (today - timedelta(days=2), wh_main, lt_02, fms["FM-WH-15W40"], Decimal("500.00"), wh_user, "Driver LT-02", "Refill for Lube Truck LT-02 Pit South"),
+                (today - timedelta(days=3), time(7, 30), wh_main, lb_ws01, fms["FM-WH-15W40"], Decimal("2200.00"), wh_user, "Arif Hidayat", "Daily tank refill for Workshop Lube Bay 1"),
+                (today - timedelta(days=3), time(7, 50), wh_main, lb_ws01, fms["FM-WH-HYD46"], Decimal("1800.00"), wh_user, "Arif Hidayat", "Hydraulic oil refill for Bay 1"),
+                (today - timedelta(days=3), time(8, 10), wh_main, lb_ws01, fms["FM-WH-TO430"], Decimal("800.00"), wh_user, "Arif Hidayat", "Transmission oil refill for Bay 2"),
+                (today - timedelta(days=3), time(8, 35), wh_main, lb_ws01, fms["FM-WH-GRS"], Decimal("180.00"), wh_user, "Arif Hidayat", "Grease drum refill for Bay 2"),
+                (today - timedelta(days=2), time(6, 45), wh_main, lt_01, fms["FM-WH-15W40"], Decimal("1200.00"), op_truck, "Rizky Pratama", "Lube Truck LT-01 Shift 1 refill"),
+                (today - timedelta(days=2), time(7, 5), wh_main, lt_01, fms["FM-WH-HYD46"], Decimal("900.00"), op_truck, "Rizky Pratama", "Hydraulic oil refill for LT-01"),
+                (today - timedelta(days=2), time(7, 25), wh_main, lt_01, fms["FM-WH-GRS"], Decimal("110.00"), op_truck, "Rizky Pratama", "Grease EP-2 refill for LT-01 (low stock alert demo)"),
+                (today - timedelta(days=2), time(9, 15), wh_main, lt_02, fms["FM-WH-15W40"], Decimal("500.00"), wh_user, "Driver LT-02", "Refill for Lube Truck LT-02 Pit South"),
             ]
-            for tdate, src, dst, fm, qty, actor, rcv_name, note in trf_items:
+            for tdate, ttime, src, dst, fm, qty, actor, rcv_name, note in trf_items:
                 trf_num = next_transfer_number(db, tdate)
                 fm_start = Decimal(fm.current_reading)
                 fm_end = fm_start + qty
                 trf = StorageTransfer(
                     transfer_number=trf_num,
                     transfer_date=tdate,
+                    transfer_time=ttime,
                     shift="SHIFT_1",
                     source_storage_id=src.id,
                     destination_storage_id=dst.id,
@@ -447,6 +450,7 @@ def seed() -> None:
                 apply_stock_delta(
                     db,
                     movement_date=tdate,
+                    movement_time=ttime,
                     storage_id=src.id,
                     product_id=fm.product_id,
                     quantity_delta=-qty,
@@ -463,6 +467,7 @@ def seed() -> None:
                 apply_stock_delta(
                     db,
                     movement_date=tdate,
+                    movement_time=ttime,
                     storage_id=dst.id,
                     product_id=fm.product_id,
                     quantity_delta=qty,
@@ -480,14 +485,14 @@ def seed() -> None:
 
             # 10c. Lube Issues via Flowmeter to Heavy Equipment
             iss_items = [
-                (today - timedelta(days=2), "SHIFT_1", lb_ws01, fms["FM-LB-15W40"], eqs["DT-101"], "ENGINE", "PERIODIC_SERVICE", "WO-PS-250-01", Decimal("18432.0"), Decimal("142580.0"), Decimal("0.00"), Decimal("114.00"), op_bay, "Mechanic Andi", "PS 250 HM engine oil change for CAT 777E"),
-                (today - timedelta(days=2), "SHIFT_1", lb_ws01, fms["FM-LB-HYD46"], eqs["EX-201"], "HYDRAULIC", "TOP_UP", "WO-TU-201-04", Decimal("14265.0"), Decimal("0.0"), Decimal("0.00"), Decimal("85.00"), op_bay, "Mechanic Hendro", "Hydraulic tank top-up after boom hose replacement"),
-                (today - timedelta(days=1), "SHIFT_1", lt_01, fms["FM-LT01-15W40"], eqs["DT-102"], "ENGINE", "TOP_UP", "WO-PIT-102", Decimal("16128.0"), Decimal("128410.0"), Decimal("0.00"), Decimal("32.00"), op_truck, "Operator DT-102", "Field top-up at Pit North"),
-                (today - timedelta(days=1), "SHIFT_2", lt_01, fms["FM-LT01-GRS"], eqs["EX-201"], "GREASE_POINT", "TOP_UP", "WO-GRS-201", Decimal("14280.0"), Decimal("0.0"), Decimal("0.00"), Decimal("18.50"), op_truck, "Operator EX-201", "Greasing bucket pin, boom, and swing bearing"),
-                (today, "SHIFT_1", lt_01, fms["FM-LT01-HYD46"], eqs["DZ-301"], "HYDRAULIC", "BREAKDOWN_REPAIR", "WO-BD-301-9", Decimal("11358.0"), Decimal("0.0"), Decimal("2.50"), Decimal("64.00"), op_truck, "Mechanic Faisal", "Air bleeding and 2.5L hose purge before refilling unit"),
-                (today, "SHIFT_1", lb_ws01, fms["FM-LB-TO430"], eqs["DT-101"], "TRANSMISSION", "PERIODIC_SERVICE", "WO-PS-1000-02", Decimal("18450.0"), Decimal("142690.0"), Decimal("0.00"), Decimal("145.00"), op_bay, "Mechanic Andi", "PS 1000 HM transmission oil change"),
+                (today - timedelta(days=2), time(9, 20), "SHIFT_1", lb_ws01, fms["FM-LB-15W40"], eqs["DT-101"], "ENGINE", "PERIODIC_SERVICE", "WO-PS-250-01", Decimal("18432.0"), Decimal("142580.0"), Decimal("0.00"), Decimal("114.00"), op_bay, "Mechanic Andi", "PS 250 HM engine oil change for CAT 777E"),
+                (today - timedelta(days=2), time(13, 45), "SHIFT_1", lb_ws01, fms["FM-LB-HYD46"], eqs["EX-201"], "HYDRAULIC", "TOP_UP", "WO-TU-201-04", Decimal("14265.0"), Decimal("0.0"), Decimal("0.00"), Decimal("85.00"), op_bay, "Mechanic Hendro", "Hydraulic tank top-up after boom hose replacement"),
+                (today - timedelta(days=1), time(10, 10), "SHIFT_1", lt_01, fms["FM-LT01-15W40"], eqs["DT-102"], "ENGINE", "TOP_UP", "WO-PIT-102", Decimal("16128.0"), Decimal("128410.0"), Decimal("0.00"), Decimal("32.00"), op_truck, "Operator DT-102", "Field top-up at Pit North"),
+                (today - timedelta(days=1), time(21, 30), "SHIFT_2", lt_01, fms["FM-LT01-GRS"], eqs["EX-201"], "GREASE_POINT", "TOP_UP", "WO-GRS-201", Decimal("14280.0"), Decimal("0.0"), Decimal("0.00"), Decimal("18.50"), op_truck, "Operator EX-201", "Greasing bucket pin, boom, and swing bearing"),
+                (today, time(8, 15), "SHIFT_1", lt_01, fms["FM-LT01-HYD46"], eqs["DZ-301"], "HYDRAULIC", "BREAKDOWN_REPAIR", "WO-BD-301-9", Decimal("11358.0"), Decimal("0.0"), Decimal("2.50"), Decimal("64.00"), op_truck, "Mechanic Faisal", "Air bleeding and 2.5L hose purge before refilling unit"),
+                (today, time(10, 40), "SHIFT_1", lb_ws01, fms["FM-LB-TO430"], eqs["DT-101"], "TRANSMISSION", "PERIODIC_SERVICE", "WO-PS-1000-02", Decimal("18450.0"), Decimal("142690.0"), Decimal("0.00"), Decimal("145.00"), op_bay, "Mechanic Andi", "PS 1000 HM transmission oil change"),
             ]
-            for idate, shift, st, fm, eq, comp, stype, wo, hm, km, gap, qty, op, rcv, note in iss_items:
+            for idate, itime, shift, st, fm, eq, comp, stype, wo, hm, km, gap, qty, op, rcv, note in iss_items:
                 iss_num = next_issue_number(db, idate)
                 prod = db.get(LubricantProduct, fm.product_id)
                 expected_start = Decimal(fm.current_reading)
@@ -496,6 +501,7 @@ def seed() -> None:
                 iss = LubeIssue(
                     issue_number=iss_num,
                     issue_date=idate,
+                    issue_time=itime,
                     shift=shift,
                     storage_id=st.id,
                     flowmeter_id=fm.id,
@@ -523,6 +529,7 @@ def seed() -> None:
                 apply_stock_delta(
                     db,
                     movement_date=idate,
+                    movement_time=itime,
                     storage_id=st.id,
                     product_id=fm.product_id,
                     quantity_delta=-qty,

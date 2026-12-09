@@ -27,6 +27,19 @@ export function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
 
+export function nowTimeISO() {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+export function formatTime(val) {
+  if (!val) return '--:--';
+  const str = String(val);
+  return str.length >= 5 ? str.slice(0, 5) : str;
+}
+
 export function getInitials(name = '') {
   return (
     name
