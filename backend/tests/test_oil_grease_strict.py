@@ -521,3 +521,56 @@ def test_dynamic_flowmeter_relocate_and_swap_between_storages(client: TestClient
     assert "SWAP" in types
     assert "RELOCATE" in types
 
+
+
+# ==================== 8. ADMIN EDIT USER & CHANGE PASSWORD ====================
+def test_admin_edit_user_and_change_password(client: TestClient):
+    admin_hdr = _hdr(_login(client, "admin@mining.co.id"))
+    op_tok = _login(client, "operator.bay@mining.co.id")
+    op_hdr = _hdr(op_tok)
+    op_me = client.get("/api/v1/auth/me", headers=op_hdr).json()
+
+    # Non-admin cannot edit user or change password
+    forbidden = client.patch(
+        f"/api/v1/users/{op_me['id']}",
+        headers=op_hdr,
+        json={"full_name": "Hacked Name", "password": "newpassword123"},
+    )
+    assert forbidden.status_code == 403
+
+    # Admin updates profile and changes password
+    upd = client.patch(
+        f"/api/v1/users/{op_me['id']}",
+        headers=admin_hdr,
+        json={
+            "full_name": "Arif Hidayat Updated",
+            "phone": "0812-9999-8888",
+            "password": "newpassword456",
+        },
+    )
+    assert upd.status_code == 200, upd.text
+    assert upd.json()["full_name"] == "Arif Hidayat Updated"
+    assert upd.json()["phone"] == "0812-9999-8888"
+
+    # Old refresh token revoked after password change
+    old_ref = client.post("/api/v1/auth/refresh", json={"refresh_token": op_tok["refresh_token"]})
+    assert old_ref.status_code == 401
+
+    # Old password fails, new password succeeds
+    assert (
+        client.post(
+            "/api/v1/auth/login",
+            json={"email": "operator.bay@mining.co.id", "password": "password123"},
+        ).status_code
+        == 401
+    )
+    new_tok = _login(client, "operator.bay@mining.co.id", "newpassword456")
+    assert new_tok["access_token"]
+
+    # Restore original name & password cleanly
+    restore = client.patch(
+        f"/api/v1/users/{op_me['id']}",
+        headers=admin_hdr,
+        json={"full_name": "Arif Hidayat", "password": "password123"},
+    )
+    assert restore.status_code == 200
