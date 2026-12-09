@@ -1,0 +1,2 @@
+Generic single-database configuration for LubeFlow Oil & Grease Management System.
+Run `alembic upgrade head` to apply migrations.

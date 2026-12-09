@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: oil_grease_app_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lube_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lube_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-oil_grease_app}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - oil_grease_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lube_admin} -d ${POSTGRES_DB:-oil_grease_app}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  oil_grease_pgdata:
